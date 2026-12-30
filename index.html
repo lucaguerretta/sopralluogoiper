@@ -1,0 +1,1800 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="app-id" content="sopralluoghi-iperammortamento"> <!-- marcatore: il service worker salva in cache solo pagine che lo contengono -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#002855">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sopralluoghi">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Sopralluoghi Iperammortamento</title>
+<style>
+:root{
+  /* Identità grafica: azzurro PMS 285 C, blu PMS 295 C, verde acido, rosa acceso */
+  --bg:#EEF3F8; --surface:#FFFFFF; --ink:#002855; --ink-soft:#4A5F78; --line:#C9D6E4;
+  --primary:#0072CE; --primary-ink:#FFFFFF; --primary-soft:#DCEBF8; --signal:#A4D233; --signal-soft:#EAF4C8;
+  --warn:#F65275; --warn-soft:#FFE6EC;
+  --danger:#B3261E; --danger-soft:#FBE3E1; --shadow:0 1px 2px rgba(0,40,85,.08);
+  --hdr:#002855; --hdr-ink:#FFFFFF; --hdr-soft:#BFD3E8; --accent:#0072CE; --bar:#009CDE;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  font-family:"Albert Sans",Arial,"Helvetica Neue",Helvetica,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--bg:#00142B; --surface:#00264F; --ink:#EEF3F8; --ink-soft:#A9BDD3; --line:#1F4B7C;
+    --primary:#009CDE; --primary-ink:#00142B; --primary-soft:#0A3A6B; --signal:#A4D233; --signal-soft:#2E3A12;
+    --warn:#F65275; --warn-soft:#4A1626;
+    --danger:#F2867E; --danger-soft:#3D1F1D; --shadow:none; --hdr:#001B3A; --hdr-ink:#FFFFFF; --hdr-soft:#A9BDD3; --accent:#009CDE; --bar:#009CDE; color-scheme:dark;}
+}
+:root[data-theme=dark]{--bg:#00142B; --surface:#00264F; --ink:#EEF3F8; --ink-soft:#A9BDD3; --line:#1F4B7C;
+    --primary:#009CDE; --primary-ink:#00142B; --primary-soft:#0A3A6B; --signal:#A4D233; --signal-soft:#2E3A12;
+    --warn:#F65275; --warn-soft:#4A1626;
+    --danger:#F2867E; --danger-soft:#3D1F1D; --shadow:none; --hdr:#001B3A; --hdr-ink:#FFFFFF; --hdr-soft:#A9BDD3; --accent:#009CDE; --bar:#009CDE; color-scheme:dark;}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{min-height:100%;font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Testata */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--hdr);color:var(--hdr-ink);border-bottom:3px solid var(--bar);
+  display:flex;align-items:center;gap:6px;padding:8px 8px 8px 12px;min-height:60px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--hdr)}
+.top .titles{flex:1;min-width:0}
+.top h1{font-size:1.15rem;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{font-size:.85rem;color:var(--hdr-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:inherit;display:grid;place-items:center;flex:none}
+.iconbtn:active{background:rgba(255,255,255,.16)}
+.iconbtn svg{width:24px;height:24px}
+
+main{max-width:960px;margin:0 auto;padding:14px 14px 120px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center}
+.bar>*{flex:1 1 0;min-width:0;max-width:260px}
+.bar>.btn{padding:0 8px;gap:6px;white-space:normal;line-height:1.15;text-align:center;font-size:.92rem}
+.bar.tools{gap:4px}
+.bar.tools>button{max-width:120px}
+
+/* Pulsanti */
+.btn{white-space:nowrap;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn svg{width:22px;height:22px;flex:none}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.small{min-height:40px;padding:0 12px;font-size:.92rem;border-radius:10px}
+.btn:disabled{opacity:.45}
+.tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;border-radius:14px;border:1px solid var(--line);
+  background:var(--surface);font-size:.78rem;font-weight:600;padding:4px}
+.tool svg{width:26px;height:26px}
+.tool.primary{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.tool:disabled{opacity:.45}
+
+/* Elenchi */
+.search{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 14px;margin:4px 0 14px}
+.list{display:grid;gap:10px}
+@media (min-width:720px){.list.two{grid-template-columns:1fr 1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);text-align:left;width:100%;display:block}
+button.card:active{background:var(--primary-soft)}
+.card h2,.card h3{margin:0 0 3px;font-size:1.08rem;line-height:1.3}
+.meta{color:var(--ink-soft);font-size:.9rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:.8rem;border-radius:999px;padding:4px 10px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.chip.full{background:var(--primary-soft);border-color:transparent;color:var(--ink)}
+.chip.now{background:var(--signal-soft);border-color:var(--signal);color:var(--ink)}
+.chip.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--ink)}
+.chip.line{background:var(--hdr);border-color:var(--hdr);color:var(--hdr-ink);font-weight:700;letter-spacing:.04em}
+.group{grid-column:1/-1;display:grid;gap:8px;min-width:0}
+.group .children{margin-left:14px;padding-left:10px;border-left:3px solid var(--accent)}
+.card.isline{border-color:var(--accent)}
+.linebox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 2px 4px;font-size:.9rem}
+.linebox>span:not(.chip){min-width:0;overflow-wrap:anywhere}
+.pick{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-weight:400;cursor:pointer}
+.pick input{width:22px;height:22px;flex:none;accent-color:var(--primary)}
+.pick span{min-width:0;overflow-wrap:anywhere}
+.xlist{display:grid;gap:4px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);font-weight:400;font-size:.9rem}
+.xlist>div{overflow-wrap:anywhere}
+.empty{text-align:center;padding:36px 18px;color:var(--ink-soft);border:2px dashed var(--line);border-radius:16px}
+.empty strong{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:4px}
+.section-title{font-size:.95rem;font-weight:700;margin:22px 2px 10px;display:flex;align-items:center;gap:8px}
+.section-title .count{font-weight:500;color:var(--ink-soft)}
+.section-title::before{content:"";flex:none;width:22px;height:8px;background:var(--accent);transform:skewY(-10deg)} /* inclinazione di 10° del linguaggio di brand */
+
+/* Visita in corso */
+.visit{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--signal);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.visit .label{font-size:.85rem;color:var(--ink-soft)}
+.visit.closed{border-left-color:var(--line)}
+.visit .date{font-size:1.5rem;font-weight:800;letter-spacing:.01em}
+.visit input[type=date]{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-left:auto}
+.notice{background:var(--warn-soft);border:1px solid var(--warn);border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:.95rem}
+.notice .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.info{background:var(--primary-soft);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:.93rem}
+
+/* Etichette */
+.labels{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 10px} /* le etichette vanno a capo: nessuna scorre fuori schermo, “+ Etichetta” resta sempre visibile */
+.lab{flex:0 1 auto;max-width:100%;min-width:0;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:4px 12px;font-weight:600;font-size:.92rem;display:flex;align-items:center;gap:8px;text-align:left;line-height:1.2;overflow-wrap:anywhere}
+.lab .n{flex:none;font-size:.8rem;font-weight:700;min-width:22px;height:22px;border-radius:11px;background:var(--bg);display:grid;place-items:center;padding:0 6px}
+.lab[aria-pressed=true]{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.lab[aria-pressed=true] .n{background:rgba(255,255,255,.22)}
+.lab.add{border-style:dashed}
+.path{font-size:.82rem;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;margin:2px 2px 4px}
+.path b{color:var(--ink);font-weight:600}
+
+/* Griglia file */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:860px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0;text-align:left;display:flex;flex-direction:column}
+.tile .thumb{aspect-ratio:4/3;background:var(--bg);display:grid;place-items:center;overflow:hidden}
+.tile .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .thumb svg{width:40px;height:40px;color:var(--ink-soft)}
+.tile .seq{position:absolute;top:8px;left:8px;background:var(--primary);color:var(--primary-ink);font-weight:800;font-size:1rem;border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.tile .kind{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:3px 6px;display:grid;place-items:center}
+.tile .kind svg{width:16px;height:16px}
+.tile .name{font-size:.78rem;padding:7px 9px 0;margin-bottom:9px;line-height:1.3;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Pannelli */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,20,22,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:640px;max-height:calc(100% - env(safe-area-inset-top,0px) - 12px);overflow:auto;border-radius:20px 20px 0 0;
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+@media (min-width:720px){.overlay{align-items:center}.sheet{border-radius:20px;max-height:90vh}}
+.sheet h2{margin:0 0 4px;font-size:1.2rem}
+.sheet .lead{margin:0 0 14px;color:var(--ink-soft);font-size:.92rem}
+.field{display:grid;gap:6px;margin-bottom:14px;font-weight:600;font-size:.92rem}
+.field input,.field select,.field textarea{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-weight:400;font-size:1rem;width:100%}
+.field textarea{min-height:84px;resize:vertical}
+.field .hint{font-weight:400;color:var(--ink-soft);font-size:.82rem}
+.namebox{display:flex;align-items:stretch;border:2px solid var(--primary);border-radius:12px;background:var(--bg);overflow:hidden}
+.namebox textarea{border:0;background:transparent;min-height:70px;flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
+.namebox .ext{display:flex;align-items:flex-end;padding:0 10px 12px 0;color:var(--ink-soft);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
+.actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:6px}
+.actions.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.preview{background:#000;border-radius:14px;overflow:hidden;margin-bottom:14px;display:grid;place-items:center;min-height:120px}
+.preview img,.preview video{max-width:100%;max-height:32vh;display:block}
+.preview audio{width:100%;margin:16px}
+.preview.text{background:var(--bg);color:var(--ink);padding:14px;white-space:pre-wrap;place-items:start;font-size:.95rem}
+.menu{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.menu .btn{justify-content:flex-start;text-align:left}
+.sheet{min-width:0}
+.sheet .btn{white-space:normal;line-height:1.2;padding-top:8px;padding-bottom:8px}
+.rec{display:grid;place-items:center;gap:10px;padding:20px 0}
+.rec .time{font-size:2.6rem;font-weight:800;font-variant-numeric:tabular-nums}
+.rec .dot{width:14px;height:14px;border-radius:50%;background:var(--danger);display:inline-block;margin-right:8px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.rec .dot{animation:none}}
+.progress{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:14px 0}
+.progress i{display:block;height:100%;background:var(--primary);width:0;transition:width .2s}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--bg);
+  padding:12px 18px;border-radius:12px;font-weight:600;width:max-content;max-width:calc(100% - 28px);box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.toast.err{background:var(--danger);color:#fff}
+.foot{margin-top:28px;font-size:.82rem;color:var(--ink-soft);text-align:center}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="main" tabindex="-1"></main>
+<nav class="bar" id="bar"></nav>
+
+<input type="file" id="inPhoto" accept="image/*" capture="environment" class="sr" aria-hidden="true" tabindex="-1">
+<input type="file" id="inVideo" accept="video/*" capture="environment" class="sr" aria-hidden="true" tabindex="-1">
+<input type="file" id="inGallery" accept="image/*,video/*,audio/*" multiple class="sr" aria-hidden="true" tabindex="-1">
+<input type="file" id="inImport" accept=".zip,application/zip" class="sr" aria-hidden="true" tabindex="-1">
+<input type="file" id="inLoose" multiple class="sr" aria-hidden="true" tabindex="-1">
+<input type="file" id="inXlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr" aria-hidden="true" tabindex="-1">
+
+<script>
+'use strict';
+/* =====================================================================
+   Sopralluoghi Iperammortamento — PWA offline
+   Archivio locale (IndexedDB). Struttura export:
+   CLIENTE / BENE / ETICHETTA / GG_MM_AAAA / NNN_ETICHETTA_BENE_nota_GG_MM_AAAA.ext
+   ===================================================================== */
+const APP_VERSION = '2.11.1';
+const COPY_CHECK = true; // controllo guidato della copia di sicurezza, una volta al giorno
+const DEFAULT_LABELS = ['TARGA CE', 'FOTO BENE', 'INTERCONN', 'INTEGRAZ', 'SENSORI', 'TELEASS', 'ALTRO'];
+// Etichette predefinite delle versioni fino alla 2.8: se un bene le ha ancora e sono vuote vengono sostituite; se contengono file restano (nessun file cambia nome)
+const OLD_DEFAULT_LABELS = ['FOTO DEL BENE', 'INTERCONNESSIONE', 'ALTRE EVIDENZE'];
+const BACKUP_NAME = '_backup_sopralluoghi.json';
+
+/* ---------- Icone ---------- */
+const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  back: I('<path d="M15 18l-6-6 6-6"/>'),
+  more: I('<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>'),
+  camera: I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  video: I('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>'),
+  mic: I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  note: I('<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h6"/>'),
+  image: I('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'),
+  download: I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+  upload: I('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
+  trash: I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  share: I('<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>'),
+  check: I('<path d="M5 12l5 5 9-10"/>'),
+  edit: I('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  install: I('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v8M9 12l3 3 3-3"/>'),
+  play: I('<path d="M7 4l13 8-13 8z"/>'),
+};
+const kindIcon = (k) => ({ photo: ICON.camera, video: ICON.video, audio: ICON.mic, note: ICON.note }[k] || ICON.image);
+
+/* ---------- Utilità ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dateUnd = (iso) => { const [y, m, d] = String(iso).split('-'); return `${d}_${m}_${y}`; };
+const dateDisp = (iso) => { const [y, m, d] = String(iso).split('-'); return `${d}/${m}/${y}`; };
+const pad = (n) => String(n).padStart(3, '0');
+const mb = (b) => b >= 1024 * 1024 * 1024 ? (b / 1024 / 1024 / 1024).toFixed(1) + ' GB' : (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
+
+// Un segmento del nome file: niente caratteri vietati e niente "_" interni (è il separatore)
+function seg(s, max = 60) {
+  return String(s || '').normalize('NFC').replace(/[\\/:*?"<>|#%{}~&\u0000-\u001f]/g, ' ').replace(/_/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, max).trim().replace(/[. ]+$/, '');
+}
+// Nome di un livello del percorso: maiuscolo, caratteri sicuri per Windows/Mac
+function folder(s, max = 80) { return (seg(s, max) || 'SENZA NOME').toUpperCase(); }
+// Nome file modificato a mano: tolgo solo i caratteri vietati
+function cleanBase(s) {
+  return String(s || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 180);
+}
+// Sintesi della nota per il nome file: prime parole, max 40 caratteri
+function summarize(note) {
+  const words = seg(String(note || '').split(/\r?\n/)[0], 200).split(' ').filter(Boolean);
+  let out = '';
+  for (const w of words) { if ((out + ' ' + w).trim().length > 40) break; out = (out + ' ' + w).trim(); }
+  return out || seg(note, 40);
+}
+// lineName: nome della LINEA se il bene è raggruppato (NNN_ETICHETTA_LINEA_BENE_nota_data)
+function autoBase(f, assetName, lineName = '') {
+  return [pad(f.seq), folder(f.label, 30), lineName ? folder(lineName, 60) : '', folder(assetName, 60), seg(summarize(f.note), 40), dateUnd(f.date)].filter(Boolean).join('_');
+}
+const EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif', 'image/webp': 'webp',
+  'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
+  'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'text/plain': 'txt' };
+function extOf(type, name) {
+  const t = String(type || '').split(';')[0].trim().toLowerCase();
+  if (EXT[t]) return EXT[t];
+  const m = String(name || '').match(/\.([a-z0-9]{1,5})$/i);
+  return m ? m[1].toLowerCase() : 'bin';
+}
+function kindOf(type) { const t = String(type || ''); return t.startsWith('image/') ? 'photo' : t.startsWith('video/') ? 'video' : t.startsWith('audio/') ? 'audio' : t.startsWith('text/') ? 'note' : 'photo'; }
+const fileName = (f) => `${f.base}.${f.ext}`;
+const filePath = (client, asset, f, line) => `${folder(client.name)}/${line ? folder(line.name) + '/' : ''}${folder(asset.name)}/${folder(f.label)}/${dateUnd(f.date)}/${fileName(f)}`;
+/* ---------- Linee: un bene può essere LINEA (isLine) oppure raggruppato in una linea (lineId). Un solo livello. ---------- */
+const lineOf = (a, assets) => a && a.lineId && !a.isLine ? assets.find(x => x.id === a.lineId && x.isLine) || null : null;
+async function lineNameOf(a) { if (!a || !a.lineId || a.isLine) return ''; const l = await one('assets', a.lineId); return l && l.isLine ? l.name : ''; }
+/* Nome del bene nei percorsi dello ZIP e nei nomi file. Nell’app il nome resta quello scritto (anche identico ad altri beni,
+   es. beni importati da Excel); se nel cliente più beni hanno lo stesso nome, nei percorsi si aggiunge la matricola:
+   “PRESSA IDRAULICA P200 (E-100)”. Senza matricola, o con matricola ripetuta, si aggiunge anche un progressivo. */
+function fsName(a, assets) {
+  if (!a) return '';
+  const me = assets.find(x => x.id === a.id) || a, key = folder(me.name);
+  const same = assets.filter(x => folder(x.name) === key);
+  if (same.length < 2) return me.name;
+  const ser = String(me.serial || '').trim(), norm = (x) => String(x.serial || '').trim().toUpperCase();
+  const sameSer = same.filter(x => norm(x) === ser.toUpperCase()).sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)) || String(x.id).localeCompare(String(y.id)));
+  if (ser && sameSer.length === 1) return `${me.name} (${ser})`;
+  return `${me.name} (${ser ? ser + ' ' : ''}${sameSer.findIndex(x => x.id === me.id) + 1})`;
+}
+const lineFs = (a, assets) => { const l = lineOf(assets.find(x => x.id === a.id) || a, assets); return l ? fsName(l, assets) : ''; };
+const dupName = (a, assets) => assets.filter(x => folder(x.name) === folder(a.name)).length > 1;
+const dispName = (a, assets) => a.name + (dupName(a, assets) && a.serial ? ` · matr. ${a.serial}` : '');
+const findFs = (assets, name, max = 80) => assets.find(x => folder(fsName(x, assets), max) === folder(name, max)) || assets.find(x => folder(x.name, max) === folder(name, max));
+// Prima e dopo una modifica ai beni: aggiorna i nomi automatici dei file il cui nome di bene o di linea nei percorsi è cambiato
+async function fsSnapshot(clientId) { const as = await all('assets', 'clientId', clientId); return new Map(as.map(a => [a.id, { n: fsName(a, as), l: lineFs(a, as) }])); }
+async function renameAuto(clientId, before) {
+  const as = await all('assets', 'clientId', clientId), out = [];
+  for (const a of as) {
+    const b = before.get(a.id); if (!b) continue;
+    const n = fsName(a, as), l = lineFs(a, as);
+    if (folder(b.n) === folder(n) && folder(b.l) === folder(l)) continue;
+    for (const f of await all('files', 'assetId', a.id)) {
+      let nb = f.base;
+      if (f.base === autoBase(f, b.n, b.l)) nb = autoBase(f, n, l);
+      else { // nome scritto a mano: sostituisco solo i segmenti cambiati
+        if (folder(b.n) !== folder(n)) nb = nb.split('_' + folder(b.n, 60) + '_').join('_' + folder(n, 60) + '_');
+        if (b.l && l && folder(b.l) !== folder(l)) nb = nb.split('_' + folder(b.l, 60) + '_').join('_' + folder(l, 60) + '_');
+      }
+      if (nb !== f.base) out.push(['files', { ...f, base: nb }]);
+    }
+  }
+  if (out.length) await putMany(out);
+}
+// Ordine di visualizzazione: ogni linea seguita dai suoi beni, poi i beni non raggruppati (ordine di creazione)
+function orderAssets(assets) {
+  const byDate = (x, y) => String(x.createdAt).localeCompare(String(y.createdAt));
+  const top = assets.filter(a => !lineOf(a, assets)).sort(byDate), out = [];
+  for (const a of top) { out.push({ a, line: null }); if (a.isLine) for (const ch of assets.filter(x => lineOf(x, assets)?.id === a.id).sort(byDate)) out.push({ a: ch, line: a }); }
+  return out;
+}
+// Regole a un livello: una linea non sta in un’altra linea; un bene punta solo a una linea esistente
+async function normLines(clientId) {
+  const assets = await all('assets', 'clientId', clientId), out = [];
+  for (const a of assets) {
+    if (a.isLine && a.lineId) out.push(['assets', { ...a, lineId: null }]);
+    else if (a.lineId && !assets.some(x => x.id === a.lineId && x.isLine)) out.push(['assets', { ...a, lineId: null }]);
+  }
+  if (out.length) await putMany(out);
+}
+
+/* ---------- Archivio locale (IndexedDB) ---------- */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('sopralluoghi-iperammortamento', 1); // nessun limite di tempo: su telefoni carichi o con molti dati può richiedere più di qualche secondo
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('clients', { keyPath: 'id' });
+      d.createObjectStore('assets', { keyPath: 'id' }).createIndex('clientId', 'clientId');
+      const f = d.createObjectStore('files', { keyPath: 'id' });
+      f.createIndex('clientId', 'clientId'); f.createIndex('assetId', 'assetId');
+      d.createObjectStore('blobs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error || new Error('Archivio non disponibile'));
+  });
+}
+const P = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const T = (t) => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Operazione annullata')); });
+// Se il browser non concede l'archivio (anteprime protette, navigazione privata) l'app lavora in memoria
+let MEM = null;
+const memInit = () => { MEM = { clients: new Map(), assets: new Map(), files: new Map(), blobs: new Map() }; };
+const all = (store, index, key) => {
+  if (MEM) return Promise.resolve([...MEM[store].values()].filter(v => !index || v[index] === key).map(v => ({ ...v })));
+  const s = db.transaction(store).objectStore(store); return P(index ? s.index(index).getAll(key) : s.getAll());
+};
+const one = (store, id) => MEM ? Promise.resolve(MEM[store].has(id) ? { ...MEM[store].get(id) } : undefined) : P(db.transaction(store).objectStore(store).get(id));
+const hasKey = (store, id) => MEM ? Promise.resolve(MEM[store].has(id)) : P(db.transaction(store).objectStore(store).getKey(id)).then(k => k !== undefined);
+async function putMany(entries) { // entries: [[store, value], ...] in un'unica transazione
+  if (MEM) { for (const [st, v] of entries) MEM[st].set(v.id, { ...v }); return; }
+  const stores = [...new Set(entries.map(e => e[0]))];
+  const t = db.transaction(stores, 'readwrite');
+  for (const [s, v] of entries) t.objectStore(s).put(v);
+  await T(t);
+}
+async function delMany(entries) {
+  if (MEM) { for (const [st, id] of entries) MEM[st].delete(id); return; }
+  const stores = [...new Set(entries.map(e => e[0]))];
+  if (!stores.length) return;
+  const t = db.transaction(stores, 'readwrite');
+  for (const [s, id] of entries) t.objectStore(s).delete(id);
+  await T(t);
+}
+async function getBlob(id) { const r = await one('blobs', id); return r ? new Blob([r.data], { type: r.type }) : null; }
+
+/* ---------- Stato e navigazione ---------- */
+const S = { view: 'home', clientId: null, assetId: null, label: null };
+let lastNote = '';
+let deferredInstall = null;
+// Navigazione con pila interna: funziona anche dove la history del browser è bloccata (anteprime).
+const NAV = [];
+let ignorePop = false, ignoreTimer;
+function go(view, params = {}) {
+  NAV.push({ ...S });
+  Object.assign(S, { view }, params);
+  try { history.pushState({ n: NAV.length }, ''); } catch (_) {}
+  render();
+}
+function goClientFresh(id) { NAV.length = 0; Object.assign(S, { view: 'home', clientId: null, assetId: null, label: null }); go('client', { clientId: id }); }
+function navBack(fromBrowser = false) {
+  if (NAV.length) Object.assign(S, NAV.pop()); else Object.assign(S, { view: 'home', clientId: null, assetId: null, label: null });
+  if (!fromBrowser) {
+    try { ignorePop = true; clearTimeout(ignoreTimer); ignoreTimer = setTimeout(() => { ignorePop = false; }, 600); history.back(); } catch (_) { ignorePop = false; }
+  }
+  render();
+}
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if ($('#busy')) { try { history.pushState({ n: NAV.length }, ''); } catch (_) {} return; } // lavoro in corso: Indietro non fa nulla
+  if (audioAsk) { try { history.pushState({ n: NAV.length }, ''); } catch (_) {} audioAsk(); return; } // registrazione in corso: Indietro chiede cosa fare
+  if (closeSheet()) { try { history.pushState({ n: NAV.length }, ''); } catch (_) {} return; }
+  navBack(true);
+});
+// Sostituto dei form: il pulsante principale e il tasto Invio eseguono l'azione
+function onSubmit(el, handler) {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    const missing = [...el.querySelectorAll('[required]')].find(i => !String(i.value).trim());
+    if (missing) { missing.focus(); toast('Compila il campo obbligatorio', true); return; }
+    running = true;
+    try { await handler(); } catch (err) { console.error(err); toast(err.message || 'Operazione non riuscita', true); } finally { running = false; }
+  };
+  el.querySelectorAll('[data-submit]').forEach(b => b.onclick = run);
+  el.querySelectorAll('input').forEach(i => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); run(); } }));
+}
+function formData(root) {
+  return { get: (n) => { const f = root.querySelector(`[name="${n}"]`); return f ? f.value : ''; } };
+}
+/* ---------- Avvisi ---------- */
+let toastTimer;
+function toast(msg, err = false) {
+  let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.toggle('err', err); el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, Math.max(err ? 5000 : 2600, msg.length * 70));
+}
+
+/* ---------- Pannelli (bottom sheet) ---------- */
+let sheetCleanup = null;
+function openSheet(html, mount) {
+  closeSheet();
+  const ov = document.createElement('div');
+  ov.className = 'overlay'; ov.id = 'overlay';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  ov.addEventListener('click', (e) => { if (e.target === ov && !ov.dataset.locked) closeSheet(); });
+  document.body.appendChild(ov);
+  document.body.style.overflow = 'hidden';
+  sheetCleanup = mount ? mount(ov.firstElementChild) : null;
+  const first = ov.querySelector('[autofocus]'); if (first) setTimeout(() => first.focus(), 50);
+  return ov.firstElementChild;
+}
+function closeSheet() {
+  const ov = $('#overlay'); if (!ov) return false;
+  if (typeof sheetCleanup === 'function') { try { sheetCleanup(); } catch (_) {} }
+  sheetCleanup = null; ov.remove(); document.body.style.overflow = ''; return true;
+}
+function confirmBox(title, text, okLabel = 'Conferma', danger = false) {
+  return new Promise((resolve) => {
+    openSheet(`<h2>${esc(title)}</h2><p class="lead">${esc(text)}</p>
+      <div class="actions two"><button class="btn" data-x="no">Annulla</button><button class="btn ${danger ? 'danger' : 'primary'}" data-x="ok">${esc(okLabel)}</button></div>`,
+      (el) => {
+        el.querySelector('[data-x=no]').onclick = () => { resolve(false); closeSheet(); };
+        el.querySelector('[data-x=ok]').onclick = () => { resolve(true); closeSheet(); };
+        return () => resolve(false);
+      });
+  });
+}
+function menuSheet(title, items) {
+  openSheet(`<h2>${esc(title)}</h2><div class="menu" style="margin-top:12px">${items.map((it, i) =>
+    `<button class="btn ${it.danger ? 'danger' : ''}" data-i="${i}">${it.icon || ''}${esc(it.label)}</button>`).join('')}
+    <button class="btn ghost" data-close>Chiudi</button></div>`, (el) => {
+    el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeSheet(); items[+b.dataset.i].run(); });
+    el.querySelector('[data-close]').onclick = closeSheet;
+  });
+}
+
+/* ---------- Render ---------- */
+function setTop({ title, sub = '', back = null, menu = null, menuLabel = 'Altre azioni' }) {
+  $('#top').innerHTML = `${back ? `<button class="iconbtn" id="tBack" aria-label="Indietro">${ICON.back}</button>` : ''}
+    <div class="titles"><h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+    ${menu ? `<button class="iconbtn" id="tMenu" aria-label="${esc(menuLabel)}">${ICON.more}</button>` : ''}`;
+  if (back) $('#tBack').onclick = back;
+  if (menu) $('#tMenu').onclick = menu;
+}
+async function render() {
+  if (!db && !MEM) return; // archivio ancora in apertura: nessuna schermata finché non è pronto (es. l’evento di installazione arriva presto)
+  closeSheet();
+  try {
+    if (S.view === 'client') await renderClient();
+    else if (S.view === 'asset') await renderAsset();
+    else await renderHome();
+  } catch (e) {
+    console.error(e);
+    $('#main').innerHTML = `<div class="empty"><strong>Qualcosa non ha funzionato</strong>${esc(e.message || e)}<br><br><button class="btn" onclick="location.reload()">Ricarica l’app</button></div>`;
+  }
+  window.scrollTo(0, 0);
+}
+
+/* ===== HOME: elenco clienti ===== */
+async function renderHome() {
+  const [clients, assets, files] = await Promise.all([all('clients'), all('assets'), all('files')]);
+  clients.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  for (let i = 0; i < clients.length; i++) clients[i] = await normClient(clients[i], files.filter(f => f.clientId === clients[i].id));
+  setTop({ title: 'Sopralluoghi', sub: 'Iperammortamento · archivio su questo dispositivo', menu: diagSheet, menuLabel: 'Verifica dispositivo e spazio' });
+  const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const tempOpen = location.protocol === 'content:' ? `<div class="notice"><b>Aperta con un collegamento temporaneo.</b> Hai aperto il file dall’app File: quando chiudi Chrome questo indirizzo smette di funzionare e i dati possono non restare. Chiudi e apri invece, nella barra degli indirizzi di Chrome: <b style="word-break:break-all">file:///sdcard/Download/Sopralluoghi.html</b> e salva quella pagina nei Preferiti.</div>` : '';
+  let banner = tempOpen + (MEM ? `<div class="notice"><b>Modalità prova.</b> Questo ambiente non consente di salvare dati sul dispositivo: puoi provare tutte le funzioni, ma chiudendo la pagina i dati si perdono. Esporta lo ZIP per conservarli.</div>` : '');
+  if (MEM) {} else if (!standalone && ios && !inFrame) banner = `<div class="info"><b>Per usarla senza connessione</b>, aggiungila alla schermata Home: tocca Condividi in Safari, poi “Aggiungi alla schermata Home”. Senza questo passaggio iOS può cancellare i dati dopo alcuni giorni di inutilizzo.</div>`;
+  else if (!standalone && deferredInstall) banner += `<div class="info"><b>Installa l’app</b> per aprirla dalla schermata Home anche senza connessione.<div style="margin-top:10px"><button class="btn small primary" id="doInstall">${ICON.install}Installa</button></div></div>`;
+  const rows = clients.map(c => {
+    const nA = assets.filter(a => a.clientId === c.id).length;
+    const cf = files.filter(f => f.clientId === c.id);
+    const dates = visitDates(c, cf), gone = removedVisits(c, cf);
+    const last = dates.length ? dateDisp(dates[dates.length - 1]) : 'nessun file';
+    return `<button class="card" data-client="${c.id}" data-q="${esc((c.name + ' ' + (c.site || '')).toLowerCase())}">
+      <h2>${esc(c.name)}</h2>${c.site ? `<div class="meta">${esc(c.site)}</div>` : ''}
+      <div class="chips"><span class="chip">${nA} ${nA === 1 ? 'bene' : 'beni'}</span><span class="chip">${cf.length} file</span><span class="chip">${dates.length} ${dates.length === 1 ? 'visita' : 'visite'}</span><span class="chip">ultima: ${last}</span>${isOpen(c) ? `<span class="chip now">visita aperta</span>` : `<span class="chip">visita chiusa il ${dateDisp(c.closedAt || c.activeDate)}</span>`}${gone.length ? `<span class="chip warn">${gone.length} ${gone.length === 1 ? 'visita fuori' : 'visite fuori'} dall’app</span>` : ''}</div></button>`;
+  }).join('');
+  $('#main').innerHTML = `${banner}
+    ${clients.length > 3 ? `<input class="search" id="q" type="search" placeholder="Cerca cliente" aria-label="Cerca cliente">` : ''}
+    ${clients.length ? `<div class="list two" id="clist">${rows}</div>` :
+      `<div class="empty"><strong>Nessun cliente</strong>Crea il primo cliente per iniziare un sopralluogo, oppure riprendi un cliente da uno ZIP.</div>`}
+    <p class="foot" id="foot">Versione ${APP_VERSION}</p>`;
+  $('#bar').className = 'bar';
+  $('#bar').innerHTML = `<button class="btn primary" id="newClient">${ICON.plus}Nuovo cliente</button><button class="btn" id="imp">${ICON.upload}Riprendi cliente</button>`;
+  $('#newClient').onclick = () => clientForm();
+  $('#imp').onclick = () => resumeSheet();
+  if ($('#doInstall')) $('#doInstall').onclick = async () => { deferredInstall.prompt(); deferredInstall = null; render(); };
+  document.querySelectorAll('[data-client]').forEach(b => b.onclick = () => go('client', { clientId: b.dataset.client }));
+  if ($('#q')) $('#q').oninput = (e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll('#clist .card').forEach(c => c.hidden = !c.dataset.q.includes(q)); };
+  storageFoot();
+}
+async function diagSheet() {
+  const mode = location.protocol === 'file:' ? 'file HTML aperto dal telefono' : location.protocol === 'content:' ? 'file HTML aperto da un’altra app' :
+    (matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'app installata' : 'pagina web';
+  let persisted = false, e = {};
+  try { persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : false; if (navigator.storage?.estimate) e = await navigator.storage.estimate(); } catch (_) {}
+  const store = MEM ? 'solo in memoria: chiudendo la pagina i dati dell’app si perdono (le copie in Download restano)' : persisted ? 'archivio dell’app attivo e protetto' : 'archivio dell’app attivo, non protetto dal browser: installa l’app sulla schermata Home';
+  const space = `${mb(e.usage || 0)} usati${e.quota ? ' su circa ' + mb(e.quota) + ' disponibili' : ''}`;
+  openSheet(`<h2>Verifica dispositivo</h2>
+    <div class="field">Modo di apertura<div style="font-weight:400">${esc(mode)}</div></div>
+    <div class="field">Archivio dell’app<div style="font-weight:400">${esc(store)}</div></div>
+    <div class="field">Spazio<div style="font-weight:400">${esc(space)}. I file sono solo su questo dispositivo, non vengono inviati a nessun server.</div></div>
+    <div class="info" style="font-size:.88rem"><b>Copia di sicurezza immediata: sempre attiva.</b> Ogni foto, video, audio e nota viene inviato alla memoria del telefono (in Download, visibile anche in Galleria) nell’istante in cui arriva all’app, prima della conferma del nome. L’app non può controllare che la copia sia arrivata: per questo, dopo il primo file di ogni giorno, ti chiede di verificarlo.</div>
+    <div class="info" style="font-size:.88rem"><b>Prova obbligatoria su ogni telefono.</b> Scatta una foto con l’app, poi chiudi l’app senza confermare e controlla in Galleria (album Download) o nell’app Archivio. Al primo scatto Chrome può chiedere “Consentire download multipli?”: rispondi <b>Consenti</b>, altrimenti le copie successive vengono bloccate.</div>
+    <p class="lead">Prova queste due funzioni e controlla il risultato con l’app File del telefono, in Download.</p>
+    <div class="actions">
+      <button class="btn" id="t1">${ICON.camera}Salva una foto di prova</button>
+      <button class="btn" id="t2">${ICON.download}Salva uno ZIP di prova</button>
+      <button class="btn ghost" data-close>Chiudi</button></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    el.querySelector('#t1').onclick = async () => { const f = await testJpeg(); directSave(new File([f], 'PROVA_SOPRALLUOGHI_foto.jpg', { type: 'image/jpeg' })); };
+    el.querySelector('#t2').onclick = async () => {
+      const data = new Uint8Array(await (await testJpeg()).arrayBuffer()), d = dateUnd(todayISO());
+      const zip = await buildZip([{ name: `CLIENTE PROVA/BENE PROVA/TARGA CE/${d}/001_TARGA CE_BENE PROVA_prova_${d}.jpg`, data },
+        { name: `CLIENTE PROVA/BENE PROVA/FOTO DEL BENE/${d}/002_FOTO DEL BENE_BENE PROVA_${d}.jpg`, data }]);
+      directSave(new File([zip], 'PROVA_SOPRALLUOGHI.zip', { type: 'application/zip' }));
+    };
+  });
+}
+function testJpeg() {
+  const cv = document.createElement('canvas'); cv.width = 800; cv.height = 600; const g = cv.getContext('2d');
+  g.fillStyle = '#002855'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#fff'; g.font = 'bold 44px sans-serif'; g.fillText('Foto di prova', 60, 260);
+  g.font = '28px sans-serif'; g.fillText('Sopralluoghi ' + APP_VERSION + ' · ' + new Date().toLocaleString('it-IT'), 60, 320);
+  return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+}
+async function storageFoot() {
+  const el = $('#foot'); if (!el) return;
+  if (MEM || !navigator.storage?.estimate) { el.textContent = `Versione ${APP_VERSION}${MEM ? ' · modalità prova (dati in memoria)' : ''}`; return; }
+  let e = {}, persisted = false;
+  try { e = await navigator.storage.estimate(); persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false; } catch (_) {}
+  el.textContent = `Versione ${APP_VERSION} · spazio usato ${mb(e.usage || 0)}${e.quota ? ' su circa ' + mb(e.quota) : ''} · ${persisted ? 'archivio protetto' : 'archivio non protetto'}`;
+}
+/* ===== Form cliente ===== */
+async function clientForm(existing) {
+  openSheet(`<h2>${existing ? 'Modifica cliente' : 'Nuovo cliente'}</h2>
+    <p class="lead">Il nome del cliente è il primo livello dello ZIP e compare in ogni percorso.</p>
+    <div id="f">
+      <label class="field">Nome cliente<input name="name" required maxlength="80" autocomplete="off" autofocus value="${esc(existing?.name || '')}"></label>
+      <label class="field">Stabilimento / sede <span class="hint">facoltativo</span><input name="site" maxlength="120" autocomplete="off" value="${esc(existing?.site || '')}"></label>
+      <label class="field">Tecnico <span class="hint">facoltativo</span><input name="tech" maxlength="80" autocomplete="name" value="${esc(existing?.technician || localStorageGet('tech') || '')}"></label>
+      <div class="actions two"><button type="button" class="btn" data-close>Annulla</button><button type="button" class="btn primary" data-submit>${existing ? 'Salva' : 'Crea cliente'}</button></div>
+    </div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    onSubmit(el, async () => {
+      const e = { target: el.querySelector('#f') };
+      const fd = formData(e.target), name = String(fd.get('name')).trim();
+      if (!seg(name)) { toast('Inserisci il nome del cliente', true); return; }
+      const clients = await all('clients');
+      if (clients.some(c => c.id !== existing?.id && folder(c.name) === folder(name))) { toast('Esiste già un cliente con questo nome', true); return; }
+      const c = existing ? { ...existing } : { id: uid(), seq: 0, createdAt: new Date().toISOString(), activeDate: todayISO(), visitOpen: true, history: [] };
+      Object.assign(c, { name, site: String(fd.get('site')).trim(), technician: String(fd.get('tech')).trim(), updatedAt: new Date().toISOString() });
+      localStorageSet('tech', c.technician);
+      await putMany([['clients', c]]);
+      closeSheet();
+      if (existing) render(); else go('client', { clientId: c.id });
+    });
+  });
+}
+function localStorageGet(k) { try { return localStorage.getItem('sopr.' + k); } catch (_) { return null; } }
+function localStorageSet(k, v) { try { localStorage.setItem('sopr.' + k, v); } catch (_) {} }
+
+/* Porta le etichette di un bene alle predefinite attuali, senza rinominare nulla: le vecchie predefinite vuote sono sostituite,
+   quelle con file restano; le nuove mancanti si aggiungono. Ordine: predefinite, poi le altre. */
+async function fixLabels(a, files) {
+  if ((a.labelsV || 0) >= 2) return a; // già allineato: da qui in poi le etichette predefinite si possono eliminare (se vuote) e non tornano
+  const used = new Set(files.filter(f => f.assetId === a.id).map(f => f.label));
+  const keep = a.labels.filter(l => !OLD_DEFAULT_LABELS.includes(l) || used.has(l));
+  const merged = [...DEFAULT_LABELS.map(d => keep.find(x => folder(x, 30) === folder(d, 30)) || d), ...keep.filter(l => !DEFAULT_LABELS.some(d => folder(d, 30) === folder(l, 30)))];
+  const na = { ...a, labels: merged, labelsV: 2 }; await putMany([['assets', na]]); return na;
+}
+/* ===== CLIENTE: visita aperta / chiusa, storico, beni ===== */
+// L’avviso “visita aperta con data passata” compare una sola volta al giorno per cliente
+const acked = (id) => localStorageGet('ack.' + id) === todayISO();
+const setAck = (id) => localStorageSet('ack.' + id, todayISO());
+const reloadZip = () => $('#inImport').click();
+async function renderClient() {
+  let c = await one('clients', S.clientId);
+  if (!c) { S.view = 'home'; return renderHome(); }
+  const [assets, files] = await Promise.all([all('assets', 'clientId', c.id), all('files', 'clientId', c.id)]);
+  c = await normClient(c, files);
+  for (let i = 0; i < assets.length; i++) assets[i] = await fixLabels(assets[i], files);
+  assets.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const today = todayISO(), open = isOpen(c), gone = removedVisits(c, files);
+  setTop({ title: c.name, sub: c.site || 'Cliente', back: () => navBack(), menu: () => clientMenu(c) });
+  const vds = visitDates(c, files).reverse(), goneBy = new Map(gone.map(h => [h.date, h]));
+  const stale = open && c.activeDate !== today && !acked(c.id);
+  const notice = stale ? `<div class="notice">La visita aperta è del <b>${dateDisp(c.activeDate)}</b>. Oggi è il ${dateDisp(today)}.
+      <div class="row"><button class="btn small primary" id="closeStale" ${files.length ? '' : 'disabled'}>Chiudi questa visita</button><button class="btn small" id="keepDate">Continua quella del ${dateDisp(c.activeDate)}</button></div></div>` : '';
+  const card = (a, line) => {
+    const af = files.filter(f => f.assetId === a.id);
+    const filled = a.labels.filter(l => af.some(f => f.label === l)).length;
+    const now = open ? af.filter(f => f.date === c.activeDate).length : 0;
+    const kids = a.isLine ? assets.filter(x => lineOf(x, assets)?.id === a.id).length : 0;
+    return `<button class="card${a.isLine ? ' isline' : ''}" data-asset="${a.id}">
+      ${a.isLine ? `<div class="chips" style="margin:0 0 6px"><span class="chip line">LINEA</span><span class="chip">${kids} ${kids === 1 ? 'bene raggruppato' : 'beni raggruppati'}</span></div>` : ''}
+      <h3>${esc(a.name)}</h3><div class="meta">${esc([a.maker, a.model, a.serial && 'matr. ' + a.serial].filter(Boolean).join(', ') || 'Dati del bene da completare')}</div>
+      <div class="chips">${a.labels.map(l => { const n = af.filter(f => f.label === l).length; return `<span class="chip ${n ? 'full' : ''}">${esc(l)} ${n}</span>`; }).join('')}
+      ${now ? `<span class="chip now">${now} nella visita</span>` : ''}</div>
+      <div class="meta" style="margin-top:8px">${filled} di ${a.labels.length} etichette con almeno un file</div></button>`;
+  };
+  const ordered = orderAssets(assets);
+  const rows = ordered.filter(o => !o.line).map(({ a }) => !a.isLine ? card(a) : `<div class="group">${card(a)}${(() => {
+    const kids = ordered.filter(o => o.line && o.line.id === a.id);
+    return kids.length ? `<div class="list two children" aria-label="Beni raggruppati in ${esc(a.name)}">${kids.map(o => card(o.a, a)).join('')}</div>` : ''; })()}</div>`).join('');
+  const goneBox = gone.length ? `<div class="notice"><b>Visite fuori dall’app:</b> ${esc(goneText(gone))}. Lo ZIP conterrà solo i file presenti nell’app: per averli tutti, ricarica lo ZIP.
+      <div class="row"><button class="btn small primary" id="reload">${ICON.upload}Ricarica lo ZIP</button></div></div>` : '';
+  const lc = c.lastCopy ? `<div class="meta" style="margin:-2px 2px 12px">Ultimo ZIP: ${new Date(c.lastCopy.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</div>` : '';
+  const visitBox = open
+    ? `<div class="visit"><div><div class="label">Visita aperta</div><div class="date num">${dateDisp(c.activeDate)}</div></div>
+      <label class="sr" for="vdate">Cambia data della visita</label><input type="date" id="vdate" value="${c.activeDate}" max="${today}">
+      ${COPY_CHECK ? `<div class="meta" style="flex-basis:100%">${copyChecked() ? 'Copie di sicurezza in Download: controllate oggi.' : 'Copie di sicurezza in Download: da controllare oggi, dopo il primo file.'}</div>` : ''}</div>`
+    : `<div class="visit closed"><div><div class="label">Visita chiusa il</div><div class="date num">${dateDisp(c.closedAt || c.activeDate)}</div></div></div>`;
+  const history = vds.length ? `<div class="section-title">Storico visite <span class="count">${vds.length}</span></div>
+    <div class="chips" style="margin-top:0">${vds.map(d => { const n = files.filter(f => f.date === d).length, g = goneBy.get(d), cur = open && d === c.activeDate;
+      const what = n && g ? `${n} file nell’app, ${g.missing} fuori` : n ? n + ' file' : 'fuori dall’app';
+      return `<span class="chip ${cur ? 'now' : ''}">${dateDisp(d)} · ${what}${cur ? ' · aperta' : ''}</span>`; }).join('')}</div>` : '';
+  $('#main').innerHTML = `${goneBox}${notice}${visitBox}${history}${lc ? '<div style="height:10px"></div>' + lc : ''}
+    <div class="section-title">Beni <span class="count">${assets.length}</span></div>
+    ${assets.length ? `<div class="list two">${rows}</div>` : `<div class="empty"><strong>Nessun bene</strong>Aggiungi il primo bene da documentare, ad esempio “Tornio CNC Makino 234524”, oppure importali dal modulo Excel del cliente.<div style="margin-top:12px"><button class="btn small" id="xlsxEmpty">${ICON.upload}Importa beni da Excel</button></div></div>`}`;
+  $('#bar').className = 'bar tools';
+  $('#bar').innerHTML = `<button class="tool ${open ? 'primary' : ''}" id="newAsset">${ICON.plus}Bene</button><button class="tool" id="zipAll" ${files.length ? '' : 'disabled'}>${ICON.download}Salva ZIP</button>`
+    + (open ? `<button class="tool" id="exp" ${files.length ? '' : 'disabled'}>${ICON.check}Chiudi visita</button>` : `<button class="tool primary" id="newVisit">${ICON.plus}Nuova visita</button>`);
+  $('#newAsset').onclick = () => assetForm(c);
+  $('#zipAll').onclick = () => exportSheet(c, files);
+  if ($('#exp')) $('#exp').onclick = () => closeVisitSheet(c);
+  if ($('#newVisit')) $('#newVisit').onclick = () => newVisitSheet(c);
+  if ($('#reload')) $('#reload').onclick = reloadZip;
+  if ($('#xlsxEmpty')) $('#xlsxEmpty').onclick = () => pickXlsx(c);
+  const setDate = async (d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; c.activeDate = d; c.updatedAt = new Date().toISOString(); await putMany([['clients', c]]); setAck(c.id); toast('Visita aperta: ' + dateDisp(d)); render(); };
+  if ($('#vdate')) $('#vdate').onchange = (e) => setDate(e.target.value);
+  if ($('#closeStale')) $('#closeStale').onclick = () => closeVisitSheet(c);
+  if ($('#keepDate')) $('#keepDate').onclick = () => { setAck(c.id); render(); };
+  document.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => go('asset', { assetId: b.dataset.asset, label: null }));
+}
+function clientMenu(c) {
+  menuSheet(c.name, [
+    { label: 'Modifica dati cliente', icon: ICON.edit, run: () => clientForm(c) },
+    { label: 'Importa beni da Excel', icon: ICON.upload, run: () => pickXlsx(c) },
+    { label: 'Ricarica file da ZIP', icon: ICON.upload, run: reloadZip },
+    { label: 'Recupera le copie salvate in Download', icon: ICON.upload, run: () => { looseTarget = c.id; $('#inLoose').click(); } },
+    { label: 'Elimina cliente dal dispositivo', icon: ICON.trash, danger: true, run: () => deleteClient(c) },
+  ]);
+}
+async function deleteClient(c) {
+  if (!await confirmBox(`Eliminare ${c.name}?`, 'Verranno cancellati da questo dispositivo tutti i beni e tutti i file del cliente. Gli ZIP già esportati non vengono toccati.', 'Elimina tutto', true)) return;
+  const [assets, files] = await Promise.all([all('assets', 'clientId', c.id), all('files', 'clientId', c.id)]);
+  await delMany([['clients', c.id], ...assets.map(a => ['assets', a.id]), ...files.map(f => ['files', f.id]), ...files.map(f => ['blobs', f.id])]);
+  toast('Cliente eliminato'); navBack();
+}
+
+/* ===== Form bene ===== */
+function assetForm(c, existing) {
+  openSheet(`<h2>${existing ? 'Modifica bene' : 'Nuovo bene'}</h2>
+    <p class="lead">Il nome del bene compare nel percorso dello ZIP e in ogni nome file. Usa un nome che lo identifichi senza ambiguità.</p>
+    <div id="f">
+      <label class="field">Nome del bene<input name="name" required maxlength="60" autocomplete="off" autofocus placeholder="Es. Tornio CNC Makino 234524" value="${esc(existing?.name || '')}"></label>
+      <label class="field">Costruttore <span class="hint">facoltativo</span><input name="maker" maxlength="80" autocomplete="off" value="${esc(existing?.maker || '')}"></label>
+      <label class="field">Modello <span class="hint">facoltativo</span><input name="model" maxlength="80" autocomplete="off" value="${esc(existing?.model || '')}"></label>
+      <label class="field">Matricola <span class="hint">facoltativo</span><input name="serial" maxlength="80" autocomplete="off" value="${esc(existing?.serial || '')}"></label>
+      <label class="field">Note sul bene <span class="hint">facoltativo, finiscono nella scheda del bene</span><textarea name="notes" maxlength="5000">${esc(existing?.notes || '')}</textarea></label>
+      <div class="actions two"><button type="button" class="btn" data-close>Annulla</button><button type="button" class="btn primary" data-submit>${existing ? 'Salva' : 'Crea bene'}</button></div>
+    </div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    onSubmit(el, async () => {
+      const e = { target: el.querySelector('#f') };
+      const fd = formData(e.target), name = String(fd.get('name')).trim();
+      if (!seg(name)) { toast('Inserisci il nome del bene', true); return; }
+      const assets = await all('assets', 'clientId', c.id);
+      // nomi identici ammessi solo se già presenti (es. beni importati da Excel): un bene nuovo o rinominato deve avere un nome diverso
+      if ((!existing || folder(existing.name) !== folder(name)) && assets.some(a => a.id !== existing?.id && folder(a.name) === folder(name))) { toast('Esiste già un bene con questo nome per il cliente', true); return; }
+      const a = existing ? { ...existing } : { id: uid(), clientId: c.id, labels: [...DEFAULT_LABELS], labelsV: 2, createdAt: new Date().toISOString() };
+      Object.assign(a, { name, maker: String(fd.get('maker')).trim(), model: String(fd.get('model')).trim(), serial: String(fd.get('serial')).trim(), notes: String(fd.get('notes')).trim() });
+      const entries = [['assets', a], ['clients', { ...c, updatedAt: new Date().toISOString() }]];
+      const before = existing ? await fsSnapshot(c.id) : null; // per aggiornare i nomi file se cambiano nome, matricola o linea nei percorsi
+      await putMany(entries);
+      if (before) await renameAuto(c.id, before);
+      closeSheet();
+      if (existing) render(); else go('asset', { assetId: a.id, label: a.labels[0] });
+    });
+  });
+}
+
+/* ===== BENE: etichette, file per data, acquisizione ===== */
+async function renderAsset() {
+  let a = await one('assets', S.assetId);
+  const c = a && await one('clients', a.clientId);
+  if (!a || !c) { S.view = 'home'; return renderHome(); }
+  const files = await all('files', 'assetId', a.id);
+  a = await fixLabels(a, files);
+  if (!S.label || !a.labels.includes(S.label)) S.label = a.labels[0];
+  const open = isOpen(c), cAssets = await all('assets', 'clientId', c.id), line = lineOf(a, cAssets);
+  const kids = a.isLine ? orderAssets(cAssets).filter(o => o.line && o.line.id === a.id).map(o => o.a) : [];
+  setTop({ title: a.name, sub: `${c.name}${line ? ' · ' + line.name : ''} · ${open ? 'visita ' + dateDisp(c.activeDate) : 'visita chiusa'}`, back: () => navBack(), menu: () => assetMenu(c, a, files, cAssets) });
+  const lineBox = a.isLine ? `<div class="linebox"><span class="chip line">LINEA</span><span>${kids.length ? `Raggruppa: ${esc(kids.map(k => dispName(k, cAssets)).join(', '))}` : 'Nessun bene raggruppato'}</span><button class="btn small" id="grp">${ICON.plus}Raggruppa con</button></div>`
+    : line ? `<div class="linebox"><span class="chip line">LINEA</span><span>Raggruppato in <b>${esc(line.name)}</b></span></div>` : '';
+  const lf = files.filter(f => f.label === S.label).sort((x, y) => y.seq - x.seq);
+  const dates = [...new Set(lf.map(f => f.date))].sort().reverse();
+  if (open && !dates.includes(c.activeDate)) dates.unshift(c.activeDate);
+  const tiles = (list) => list.map(f => `<button class="tile" data-file="${f.id}" aria-label="Apri ${esc(fileName(f))}">
+      <div class="thumb">${f.thumb ? `<img src="${f.thumb}" alt="" loading="lazy">` : kindIcon(f.kind)}</div>
+      <span class="seq">${pad(f.seq)}</span>${f.kind !== 'photo' ? `<span class="kind">${kindIcon(f.kind)}</span>` : ''}
+      <span class="name">${esc(fileName(f))}</span></button>`).join('');
+  $('#main').innerHTML = `${open ? '' : '<div class="notice"><b>Visita chiusa.</b> Per aggiungere file apri una nuova visita dalla scheda del cliente.</div>'}
+    <div class="labels" role="toolbar" aria-label="Etichette">${a.labels.map(l => `<button class="lab" aria-pressed="${l === S.label}" data-label="${esc(l)}">${esc(l)}<span class="n num">${files.filter(f => f.label === l).length}</span></button>`).join('')}
+      <button class="lab add" id="addLabel">${ICON.plus.replace('<svg', '<svg width="18" height="18"')}Etichetta</button></div>
+    <div class="path">${ICON.note.replace('<svg', '<svg width="16" height="16"')}<span>${esc(folder(c.name))}</span>/${line ? `<span>${esc(folder(fsName(line, cAssets)))}</span>/` : ''}<span>${esc(folder(fsName(a, cAssets)))}</span>/<b>${esc(folder(S.label))}</b>/<b class="num">${dateUnd(c.activeDate)}</b></div>${lineBox}
+    ${dates.map(d => { const list = lf.filter(f => f.date === d); const cur = open && d === c.activeDate;
+      return `<div class="section-title">${cur ? `<span class="chip now">Visita in corso</span>` : ''}<span class="num">${dateDisp(d)}</span><span class="count">${list.length} file</span></div>
+      ${list.length ? `<div class="grid">${tiles(list)}</div>` : `<div class="empty"><strong>Nessun file</strong>Usa i pulsanti in basso: ogni file viene salvato in “${esc(S.label)}” con data ${dateUnd(d)}.</div>`}`; }).join('')}`;
+  $('#bar').className = 'bar tools';
+  const dis = open ? '' : 'disabled';
+  $('#bar').innerHTML = `<button class="tool primary" id="cPhoto" ${dis}>${ICON.camera}Foto</button><button class="tool" id="cVideo" ${dis}>${ICON.video}Video</button>
+    <button class="tool" id="cAudio" ${dis}>${ICON.mic}Audio</button><button class="tool" id="cNote" ${dis}>${ICON.note}Nota</button><button class="tool" id="cGal" ${dis}>${ICON.image}Galleria</button>`;
+  document.querySelectorAll('[data-label]').forEach(b => b.onclick = () => { S.label = b.dataset.label; renderAsset(); });
+  $('#addLabel').onclick = () => labelForm(a);
+  if ($('#grp')) $('#grp').onclick = () => groupSheet(c, a);
+  document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => fileSheet(b.dataset.file, false));
+  fixMissingThumbs(files);
+  $('#cPhoto').onclick = () => $('#inPhoto').click();
+  $('#cVideo').onclick = () => $('#inVideo').click();
+  $('#cGal').onclick = () => $('#inGallery').click();
+  $('#cAudio').onclick = () => audioSheet();
+  $('#cNote').onclick = () => noteSheet();
+}
+function assetMenu(c, a, files, cAssets = []) {
+  const line = lineOf(a, cAssets);
+  menuSheet(a.name, [
+    { label: 'Modifica dati del bene', icon: ICON.edit, run: () => assetForm(c, a) },
+    ...(a.isLine ? [{ label: 'Raggruppa con…', icon: ICON.plus, run: () => groupSheet(c, a) }, { label: 'Togli il ruolo di LINEA', icon: ICON.edit, run: () => setLineRole(c, a, false) }]
+      : line ? [{ label: `Togli dalla linea “${line.name}”`, icon: ICON.edit, run: () => moveToLine(a, null) }]
+      : [{ label: 'Imposta come LINEA', icon: ICON.plus, run: () => setLineRole(c, a, true) }]),
+    { label: `Elimina etichetta “${S.label}”`, icon: ICON.trash, run: () => removeLabel(a, files) },
+    { label: 'Elimina bene', icon: ICON.trash, danger: true, run: () => deleteAsset(a, files) },
+  ]);
+}
+function labelForm(a) {
+  openSheet(`<h2>Nuova etichetta</h2><p class="lead">Raggruppa i file del bene “${esc(a.name)}”: compare nel percorso e nel nome di ogni file.</p>
+    <div id="f"><label class="field">Nome etichetta<input name="l" required maxlength="30" autocomplete="off" autofocus placeholder="Es. PLC E SOFTWARE"></label>
+    <div class="actions two"><button type="button" class="btn" data-close>Annulla</button><button type="button" class="btn primary" data-submit>Aggiungi</button></div></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    onSubmit(el, async () => {
+      const e = { target: el.querySelector('#f') };
+      const l = folder(formData(e.target).get('l'), 30);
+      if (!seg(l)) return;
+      if (a.labels.some(x => folder(x) === l)) { toast('Questa etichetta esiste già', true); return; }
+      if (a.labels.length >= 20) { toast('Massimo 20 etichette per bene', true); return; }
+      await putMany([['assets', { ...a, labels: [...a.labels, l] }]]);
+      S.label = l; closeSheet(); renderAsset();
+    });
+  });
+}
+async function removeLabel(a, files) {
+  if (files.some(f => f.label === S.label)) { toast('Puoi eliminare solo un’etichetta senza file', true); return; }
+  if (a.labels.length <= 1) { toast('Ogni bene deve avere almeno un’etichetta', true); return; }
+  await putMany([['assets', { ...a, labels: a.labels.filter(l => l !== S.label) }]]);
+  S.label = null; toast('Etichetta eliminata'); renderAsset();
+}
+async function deleteAsset(a, files) {
+  if (!await confirmBox(`Eliminare “${a.name}”?`, `Verranno cancellati da questo dispositivo il bene e i suoi ${files.length} file. I numeri progressivi già usati non verranno riassegnati.${a.isLine ? ' I beni raggruppati in questa linea restano, non più raggruppati.' : ''}`, 'Elimina bene', true)) return;
+  const before = await fsSnapshot(a.clientId);
+  if (a.isLine) { const ent = (await all('assets', 'clientId', a.clientId)).filter(x => x.lineId === a.id).map(ch => ['assets', { ...ch, lineId: null }]); if (ent.length) await putMany(ent); }
+  await delMany([['assets', a.id], ...files.map(f => ['files', f.id]), ...files.map(f => ['blobs', f.id])]);
+  await renameAuto(a.clientId, before); // beni della linea e beni con lo stesso nome
+  toast('Bene eliminato'); navBack();
+}
+
+/* ---------- Linee: ruolo e raggruppamento ---------- */
+async function setLineRole(c, a, on) {
+  const fresh = await one('assets', a.id); if (!fresh) return;
+  if (on) {
+    if (fresh.lineId) { toast('Togli prima il bene dalla sua linea', true); return; }
+    await putMany([['assets', { ...fresh, isLine: true, lineId: null }]]);
+    await render(); groupSheet(c, { ...fresh, isLine: true }, true); // nessun messaggio: coprirebbe le voci della finestra
+  } else {
+    const before = await fsSnapshot(c.id), ent = [['assets', { ...fresh, isLine: false }]];
+    for (const ch of (await all('assets', 'clientId', c.id)).filter(x => x.lineId === fresh.id)) ent.push(['assets', { ...ch, lineId: null }]);
+    await putMany(ent); await renameAuto(c.id, before); toast(`“${fresh.name}” non è più una LINEA: i beni raggruppati restano, non più raggruppati`); render();
+  }
+}
+async function moveToLine(a, line) { // line = bene LINEA oppure null per togliere dalla linea
+  const fresh = await one('assets', a.id); if (!fresh) return;
+  const before = await fsSnapshot(fresh.clientId);
+  await putMany([['assets', { ...fresh, lineId: line ? line.id : null }]]); await renameAuto(fresh.clientId, before);
+  toast(line ? `“${fresh.name}” raggruppato in ${line.name}` : `“${fresh.name}” tolto dalla linea`); render();
+}
+async function groupSheet(c, line, justMade = false) {
+  const assets = await all('assets', 'clientId', c.id), cand = orderAssets(assets).map(o => o.a).filter(x => x.id !== line.id && !x.isLine);
+  if (!cand.length) { toast(`${justMade ? `“${line.name}” è ora una LINEA. ` : ''}Non ci sono altri beni da raggruppare: crea prima i beni del cliente`, true); return; }
+  openSheet(`<h2>Raggruppa con ${esc(line.name)}</h2>
+    <p class="lead">${justMade ? `<b>“${esc(line.name)}” è ora una LINEA.</b> ` : ''}Scegli i beni che fanno parte della linea. Nello ZIP finiranno in ${esc(folder(c.name))} / ${esc(folder(fsName(line, assets)))} / BENE, e il nome dei loro file conterrà la linea. Nessun file viene cancellato.</p>
+    <div class="menu" id="picks">${cand.map(x => { const other = lineOf(x, assets); return `<label class="pick"><input type="checkbox" value="${x.id}" ${x.lineId === line.id ? 'checked' : ''}>
+      <span><b>${esc(x.name)}</b>${x.serial ? `<span class="meta" style="display:block">matr. ${esc(x.serial)}</span>` : ''}${other && other.id !== line.id ? `<span class="meta" style="display:block">ora in ${esc(other.name)}: verrà spostato</span>` : ''}</span></label>`; }).join('')}</div>
+    <div class="actions two" style="margin-top:12px"><button class="btn" data-close>Annulla</button><button class="btn primary" id="grpSave">Salva</button></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    el.querySelector('#grpSave').onclick = async () => {
+      const want = new Set([...el.querySelectorAll('#picks input:checked')].map(i => i.value)), ent = [];
+      const fresh = await all('assets', 'clientId', c.id), before = await fsSnapshot(c.id);
+      for (const x of fresh.filter(y => y.id !== line.id && !y.isLine)) {
+        const inThis = x.lineId === line.id;
+        if (want.has(x.id) && !inThis) ent.push(['assets', { ...x, lineId: line.id }]);
+        else if (!want.has(x.id) && inThis) ent.push(['assets', { ...x, lineId: null }]);
+      }
+      if (ent.length) { await putMany(ent); await renameAuto(c.id, before); }
+      closeSheet(); toast(`${want.size} ${want.size === 1 ? 'bene raggruppato' : 'beni raggruppati'} in ${line.name}`); render();
+    };
+  });
+}
+
+/* ---------- Miniature ---------- */
+function drawThumb(src, w, h) {
+  const max = 360, k = Math.min(1, max / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.72);
+}
+// Indirizzi per mostrare foto, video e audio. Alcuni ambienti (es. pagina pubblicata su claude.ai)
+// bloccano gli indirizzi "blob:": in quel caso si usano indirizzi "data:", che funzionano ovunque.
+function blobToDataURL(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+}
+let blobUrlsOK = null;
+async function blobUrlsAllowed() {
+  if (blobUrlsOK !== null) return blobUrlsOK;
+  blobUrlsOK = await new Promise((res) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 2;
+    cv.toBlob((b) => {
+      if (!b) return res(false);
+      const u = URL.createObjectURL(b), img = new Image(), t = setTimeout(() => res(false), 1500);
+      img.onload = () => { clearTimeout(t); URL.revokeObjectURL(u); res(true); };
+      img.onerror = () => { clearTimeout(t); URL.revokeObjectURL(u); res(false); };
+      img.src = u;
+    }, 'image/png');
+  });
+  return blobUrlsOK;
+}
+const MAX_DATA_URL = 60 * 1024 * 1024; // oltre questa dimensione un video non viene mostrato in anteprima in modalità protetta
+async function mediaURL(blob) { // restituisce { url, revoke }
+  if (await blobUrlsAllowed()) { const u = URL.createObjectURL(blob); return { url: u, revoke: () => URL.revokeObjectURL(u) }; }
+  if (blob.size > MAX_DATA_URL) return { url: null, revoke: () => {} };
+  return { url: await blobToDataURL(blob), revoke: () => {} };
+}
+function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+async function makeThumb(blob, kind) {
+  const timeout = (ms) => new Promise(r => setTimeout(() => r(null), ms));
+  const work = (async () => {
+    try {
+      if (kind === 'photo') {
+        if (typeof createImageBitmap === 'function') { // non richiede indirizzi: funziona anche in modalità protetta
+          try { const bmp = await createImageBitmap(blob); const t = drawThumb(bmp, bmp.width, bmp.height); bmp.close?.(); return t; } catch (_) {}
+        }
+        const m = await mediaURL(blob); if (!m.url) return null;
+        try { const img = await loadImage(m.url); return drawThumb(img, img.naturalWidth, img.naturalHeight); } finally { m.revoke(); }
+      }
+      if (kind === 'video') {
+        const m = await mediaURL(blob); if (!m.url) return null;
+        try {
+          return await new Promise((res) => {
+            const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+            v.onloadeddata = () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch (_) { res(null); } };
+            v.onseeked = () => { try { res(drawThumb(v, v.videoWidth, v.videoHeight)); } catch (_) { res(null); } };
+            v.onerror = () => res(null); v.src = m.url;
+          });
+        } finally { m.revoke(); }
+      }
+    } catch (_) {}
+    return null;
+  })();
+  return (await Promise.race([work, timeout(8000)])) || null;
+}
+// Rigenera le miniature mancanti (es. file salvati quando l'ambiente bloccava le anteprime)
+let thumbFixRunning = false;
+async function fixMissingThumbs(files) {
+  if (thumbFixRunning) return; thumbFixRunning = true;
+  try {
+    for (const f of files.filter(x => !x.thumb && !x.noThumb && (x.kind === 'photo' || x.kind === 'video'))) {
+      const b = await getBlob(f.id); if (!b) continue;
+      const t = await makeThumb(b, f.kind);
+      const cur = await one('files', f.id); if (!cur) continue;
+      await putMany([['files', t ? { ...cur, thumb: t } : { ...cur, noThumb: true }]]);
+      const tile = document.querySelector(`[data-file="${f.id}"] .thumb`);
+      if (tile && t) tile.innerHTML = `<img src="${t}" alt="" loading="lazy">`;
+    }
+  } finally { thumbFixRunning = false; }
+}
+
+/* ---------- Salvataggio di un nuovo file ---------- */
+// Salva subito (nessun rischio di perdita), poi apre il pannello per confermare il nome.
+async function storeNew(blob, kind, note = '', origName = '', source = '', target = null) { // target: {assetId, label} se non è la schermata attuale
+  const a = await one('assets', target?.assetId || S.assetId), c = await one('clients', a.clientId);
+  const type = blob.type || ({ photo: 'image/jpeg', video: 'video/mp4', audio: 'audio/mp4', note: 'text/plain' })[kind];
+  if (!isOpen(c)) throw new Error('Visita chiusa: apri una nuova visita dalla scheda del cliente.');
+  const seq = (c.seq || 0) + 1;
+  const f = { id: uid(), clientId: c.id, assetId: a.id, label: target?.label || S.label, date: c.activeDate, seq, kind, type, ext: extOf(type, origName), note,
+    size: blob.size, thumb: null, createdAt: new Date().toISOString(), origName, source, copiedAs: '' };
+  const cAs = await all('assets', 'clientId', c.id);
+  f.base = autoBase(f, fsName(a, cAs), lineFs(a, cAs));
+  // COPIA DI SICUREZZA: il file va subito nella memoria del telefono (Download), con il nome proposto,
+  // prima di qualsiasi altra operazione dell'app. Se l'app si blocca, il file è già al sicuro.
+  f.copiedAs = fileName(f); directSave(new File([blob], f.copiedAs, { type }));
+  if (!MEM && navigator.storage?.estimate) {
+    let e = {}; try { e = await navigator.storage.estimate(); } catch (_) {}
+    if (e.quota && e.usage + blob.size > e.quota * 0.95) throw new Error(f.copiedAs ? 'Archivio dell’app pieno: la copia di sicurezza è stata inviata a Download. Chiudi la visita e togli i file dall’app per liberare spazio.' : 'Spazio esaurito sul dispositivo per l’app. Chiudi la visita e togli i file dall’app per liberare spazio.');
+  }
+  const data = await blob.arrayBuffer();
+  f.thumb = await makeThumb(blob, kind);
+  await putMany([['blobs', { id: f.id, type, data }], ['files', f], ['clients', { ...c, seq, updatedAt: new Date().toISOString() }]]);
+  return f;
+}
+async function handleInput(input, kindHint) {
+  const list = [...(input.files || [])]; input.value = '';
+  if (!list.length || S.view !== 'asset') return;
+  busy(true, 'Salvataggio…');
+  try {
+    if (list.length === 1) {
+      const blob = list[0];
+      const f = await storeNew(blob, kindHint || kindOf(blob.type), '', blob.name, kindHint ? 'camera' : 'gallery');
+      busy(false); await renderAsset(); fileSheet(f.id, true, kindHint);
+    } else {
+      for (const b of [...list].sort((x, y) => (x.lastModified || 0) - (y.lastModified || 0))) await storeNew(b, kindOf(b.type), '', b.name, 'gallery');
+      busy(false); await renderAsset(); toast(`${list.length} file salvati in ${S.label}`);
+    }
+  } catch (e) { busy(false); toast(e.message || 'Salvataggio non riuscito', true); }
+}
+$('#inPhoto').onchange = (e) => handleInput(e.target, 'photo');
+$('#inVideo').onchange = (e) => handleInput(e.target, 'video');
+$('#inGallery').onchange = (e) => handleInput(e.target, null);
+$('#inImport').onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importZipFile(f); };
+$('#inXlsx').onchange = (e) => { const f = e.target.files?.[0], id = xlsxTarget; e.target.value = ''; xlsxTarget = null; if (f && id) xlsxImportSheet(id, f); };
+$('#inLoose').onchange = (e) => { const l = [...(e.target.files || [])]; e.target.value = ''; if (l.length) importLooseFiles(l); else looseTarget = null; };
+
+function busy(on, text = '') {
+  let el = $('#busy');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'busy'; el.className = 'overlay'; el.style.alignItems = 'center'; el.style.zIndex = 70; document.body.appendChild(el); }
+  el.innerHTML = `<div class="sheet" style="border-radius:20px;max-width:360px;text-align:center"><b id="busyText">${esc(text)}</b><div class="progress"><i id="busyBar"></i></div></div>`;
+}
+function busyProgress(text, ratio) { const t = $('#busyText'), b = $('#busyBar'); if (t) t.textContent = text; if (b) b.style.width = Math.round(ratio * 100) + '%'; }
+
+/* ---------- Pannello file: anteprima, nota, nome proposto ---------- */
+async function fileSheet(id, isNew, kindHint) {
+  const f = await one('files', id); if (!f) return;
+  const a = await one('assets', f.assetId), c = await one('clients', f.clientId);
+  const blob = await getBlob(f.id);
+  const media = blob && f.kind !== 'note' ? (f.kind === 'photo' && !(await blobUrlsAllowed()) ? { url: await blobToDataURL(blob), revoke: () => {} } : await mediaURL(blob)) : { url: null, revoke: () => {} };
+  const url = media.url;
+  const noteText = f.kind === 'note' && blob ? await blob.text() : '';
+  const cAs = await all('assets', 'clientId', c.id), lineName = lineFs(a, cAs), assetFs = fsName(a, cAs);
+  let auto = f.base === autoBase(f, assetFs, lineName);
+  const preview = !url ? `<div style="color:#fff;padding:24px;text-align:center">${kindIcon(f.kind)}<br>Anteprima non disponibile per file così grandi in questo ambiente. Il file è salvato correttamente.</div>` :
+    f.kind === 'photo' ? `<img src="${url}" alt="Anteprima">` :
+    f.kind === 'video' ? `<video src="${url}" controls playsinline preload="metadata"></video>` :
+    f.kind === 'audio' ? `<audio src="${url}" controls preload="metadata"></audio>` : '';
+  openSheet(`<h2>${isNew ? 'Conferma il nome del file' : 'File ' + pad(f.seq)}</h2>
+    <p class="lead">${lineName ? esc(folder(lineName)) + ' / ' : ''}${esc(folder(assetFs))} / ${esc(f.label)} / ${dateUnd(f.date)}${isNew ? ' · già salvato nell’app' : ''}</p>
+    ${isNew && f.copiedAs ? `<div class="info" style="padding:8px 12px;font-size:.85rem">Copia di sicurezza inviata a <b>Download</b>: ${esc(f.copiedAs)}. L’app non può verificare che sia arrivata: controllala una volta al giorno.</div>` : ''}
+    ${!isNew && f.copiedAs && f.copiedAs !== fileName(f) ? `<div class="info" style="padding:8px 12px;font-size:.85rem">La copia in Download ha il nome precedente: ${esc(f.copiedAs)}. Nello ZIP finale il file avrà il nome attuale.</div>` : ''}
+    ${f.kind === 'note' ? `<div class="preview text">${esc(noteText)}</div>` : `<div class="preview">${preview}</div>`}
+    <label class="field">${f.kind === 'note' ? 'Titolo breve per il nome file' : 'Nota'} <span class="hint">le prime parole entrano nel nome del file</span>
+      <textarea id="fNote" rows="2" maxlength="2000" placeholder="Es. foto macchina nuova" ${isNew ? 'autofocus' : ''}>${esc(f.note)}</textarea></label>
+    ${lastNote && isNew && !f.note ? `<button class="btn small" id="reuse" style="margin:-6px 0 14px;width:100%;justify-content:flex-start;text-align:left">Usa nota precedente: ${esc(lastNote.slice(0, 40))}</button>` : ''}
+    <div class="field">Nome file proposto <span class="hint">puoi modificarlo</span>
+      <div class="namebox"><textarea id="fName" rows="3" aria-label="Nome file" spellcheck="false" autocapitalize="off">${esc(f.base)}</textarea><span class="ext">.${esc(f.ext)}</span></div>
+      <button type="button" class="btn small ghost" id="resetName" style="justify-self:start" ${auto ? 'hidden' : ''}>Torna al nome proposto</button></div>
+    <label class="field">Etichetta<select id="fLabel">${a.labels.map(l => `<option ${l === f.label ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="actions">
+      ${isNew && (f.kind === 'photo' || f.kind === 'video') ? `<button class="btn primary" data-act="again">${ICON.camera}Conferma e scatta un’altra</button><button class="btn" data-act="save">${ICON.check}Conferma</button>`
+        : `<button class="btn primary" data-act="save">${ICON.check}${isNew ? 'Conferma' : 'Salva modifiche'}</button>`}
+      ${isNew ? `<button class="btn danger" data-act="discard">${ICON.trash}Scarta</button>` : `<button class="btn danger" data-act="del">${ICON.trash}Elimina</button>`}
+    </div>`, (el) => {
+    const noteEl = el.querySelector('#fNote'), nameEl = el.querySelector('#fName'), labelEl = el.querySelector('#fLabel'), reset = el.querySelector('#resetName');
+    const cur = () => ({ ...f, note: noteEl.value.trim(), label: labelEl.value });
+    const refresh = () => { if (auto) nameEl.value = autoBase(cur(), assetFs, lineName); reset.hidden = auto; };
+    noteEl.oninput = refresh;
+    labelEl.onchange = () => {
+      if (!auto) nameEl.value = nameEl.value.split('_' + folder(f.label, 30) + '_').join('_' + folder(labelEl.value, 30) + '_');
+      refresh();
+    };
+    nameEl.oninput = () => { auto = false; reset.hidden = false; };
+    reset.onclick = () => { auto = true; refresh(); };
+    if (el.querySelector('#reuse')) el.querySelector('#reuse').onclick = (e) => { noteEl.value = lastNote; e.target.remove(); refresh(); };
+    let copiedAs = f.copiedAs || '';
+    // Copia immediata nella memoria del telefono (Download): parte nello stesso tocco di “Conferma”
+    const copyNow = () => {
+      const base = cleanBase(nameEl.value);
+      if (!isNew || !base || !blob || f.copiedAs) return; // la copia di sicurezza è già stata fatta allo scatto
+      copiedAs = `${base}.${f.ext}`;
+      directSave(new File([blob], copiedAs, { type: f.type }));
+    };
+    const save = async () => {
+      const base = cleanBase(nameEl.value);
+      if (!base) { toast('Il nome del file non può essere vuoto', true); return false; }
+      const nf = { ...cur(), base, copiedAs };
+      await putMany([['files', nf]]);
+      if (nf.note) lastNote = nf.note;
+      return true;
+    };
+    el.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+      const act = b.dataset.act;
+      if (act === 'save') {
+        if (!cleanBase(nameEl.value)) { toast('Il nome del file non può essere vuoto', true); return; }
+        copyNow();
+        if (await save()) { closeSheet(); toast('Salvato: ' + pad(f.seq)); await renderAsset(); if (isNew) maybeCopyCheck(f.copiedAs); }
+      } else if (act === 'again') {
+        if (!cleanBase(nameEl.value)) { toast('Il nome del file non può essere vuoto', true); return; }
+        copyNow();
+        (f.kind === 'video' ? $('#inVideo') : $('#inPhoto')).click(); // la fotocamera si apre nello stesso tocco
+        if (await save()) { closeSheet(); renderAsset(); }
+      }
+      else if (act === 'discard' || act === 'del') {
+        if (act === 'del' && !await confirmBox('Eliminare questo file?', fileName(f) + '. Il numero ' + pad(f.seq) + ' non verrà riassegnato.', 'Elimina', true)) { fileSheet(id, false); return; }
+        const fresh = await one('clients', c.id);
+        const entries = [];
+        if (act === 'discard' && fresh.seq === f.seq) entries.push(['clients', { ...fresh, seq: f.seq - 1 }]); // libero il numero appena usato
+        await delMany([['files', f.id], ['blobs', f.id]]);
+        if (entries.length) await putMany(entries);
+        closeSheet(); toast(act === 'discard' ? 'Scartato' : 'Eliminato'); await renderAsset(); if (act === 'discard') maybeCopyCheck(f.copiedAs);
+      }
+    });
+    el.closest('.overlay').dataset.locked = isNew ? '1' : '';
+    return () => media.revoke();
+  });
+}
+
+/* ---------- Controllo guidato della copia di sicurezza (una volta al giorno) ---------- */
+// Una pagina web può avviare un download ma non leggere il contenuto di Download: il controllo lo fa il tecnico.
+let copyCheckMem = ''; // ripiego se il browser non conserva le preferenze (anteprime protette): il controllo vale per la sessione
+const copyChecked = () => (localStorageGet('copycheck') || copyCheckMem) === todayISO();
+function maybeCopyCheck(name) { if (!COPY_CHECK || !name || copyChecked()) return; const t = $('.toast'); if (t) t.hidden = true; copyCheckSheet(name); } // il messaggio non deve coprire i pulsanti
+function copyCheckSheet(name) {
+  openSheet(`<h2>Controllo della copia di sicurezza</h2>
+    <p class="lead">Una volta al giorno. L’app invia ogni file anche a Download, ma non può verificare che sia arrivato.</p>
+    <div class="info">Apri la Galleria (album Download) oppure l’app File, in Download, e cerca:<br><b style="word-break:break-all">${esc(name)}</b></div>
+    <div class="actions"><button class="btn primary" id="ccYes">${ICON.check}Sì, la copia c’è</button><button class="btn" id="ccNo">No, non la trovo</button>
+      <button class="btn ghost" data-close>Controllo più tardi</button></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    el.querySelector('#ccYes').onclick = () => { localStorageSet('copycheck', todayISO()); copyCheckMem = todayISO(); closeSheet(); toast('Copia di sicurezza verificata per oggi'); if (S.view === 'client') render(); };
+    el.querySelector('#ccNo').onclick = () => {
+      openSheet(`<h2>Le copie non arrivano in Download</h2>
+        <p class="lead">I file sono nell’app, ma senza copia di sicurezza: se l’app si blocca possono andare persi.</p>
+        <div class="notice">Probabilmente il browser blocca i download di questo sito. Su Android: Chrome &gt; ⋮ &gt; Impostazioni &gt; Impostazioni sito &gt; Download automatici, e consenti questo sito (il nome della voce può variare). Su iPhone: cerca nell’app File, in Download.</div>
+        <p class="lead">Poi prova con Verifica dispositivo (⋮ nell’elenco clienti) &gt; “Salva una foto di prova”. Finché le copie non arrivano, salva spesso lo ZIP. Al prossimo file l’app ti chiederà di nuovo di controllare.</p>
+        <div class="actions"><button class="btn primary" data-close>Ho capito</button></div>`, (el2) => { el2.querySelector('[data-close]').onclick = closeSheet; });
+    };
+  });
+}
+
+/* ---------- Registrazione audio ---------- */
+let audioAsk = null; // mentre si registra: mostra “Salva / Scarta / Continua” (Indietro e Annulla non devono far perdere la registrazione)
+function audioSheet() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { toast('Questo browser non registra audio. Usa “Galleria” per caricare un file audio.', true); return; }
+  const target = { assetId: S.assetId, label: S.label }; // dove salvare, anche se nel frattempo si cambia schermata
+  let rec, stream, chunks = [], t0, timer, keep = false, explicit = false;
+  openSheet(`<h2>Nota vocale</h2><p class="lead">Viene salvata in “${esc(S.label)}”.</p>
+    <div class="rec"><div class="time num" id="rt">0:00</div><div id="rs" class="meta">Pronto</div></div>
+    <div class="notice" id="audAsk" hidden><b>Stai registrando.</b> Cosa vuoi fare?
+      <div class="row"><button class="btn small primary" id="audSave">Salva e termina</button><button class="btn small danger" id="audDrop">Scarta</button><button class="btn small" id="audKeep">Continua a registrare</button></div></div>
+    <div class="actions"><button class="btn primary" id="rgo">${ICON.mic}Avvia registrazione</button><button class="btn" data-close>Annulla</button></div>`, (el) => {
+    const go = el.querySelector('#rgo'), ask = el.querySelector('#audAsk');
+    const recording = () => !!(rec && rec.state === 'recording');
+    const showAsk = () => { ask.hidden = false; try { ask.scrollIntoView({ block: 'nearest' }); } catch (_) {} };
+    el.querySelector('[data-close]').onclick = () => { if (recording()) showAsk(); else closeSheet(); };
+    el.querySelector('#audKeep').onclick = () => { ask.hidden = true; };
+    el.querySelector('#audSave').onclick = () => { keep = true; explicit = true; audioAsk = null; ask.hidden = true; go.disabled = true; if (recording()) rec.stop(); };
+    el.querySelector('#audDrop').onclick = () => { keep = false; explicit = true; audioAsk = null; if (recording()) rec.stop(); closeSheet(); };
+    go.onclick = async () => {
+      if (recording()) { keep = true; explicit = true; audioAsk = null; rec.stop(); go.disabled = true; return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = ['audio/mp4', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m));
+        rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+        rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = async () => {
+          clearInterval(timer); stream.getTracks().forEach(t => t.stop()); audioAsk = null;
+          if (!keep || !chunks.length) return;
+          const blob = new Blob(chunks, { type: (rec.mimeType || 'audio/mp4').split(';')[0] });
+          if (el.isConnected) closeSheet();
+          try {
+            const f = await storeNew(blob, 'audio', '', '', 'audio', target);
+            if (S.view === 'asset' && S.assetId === target.assetId) { await renderAsset(); fileSheet(f.id, true); } else toast('Nota vocale salvata');
+          } catch (e) { toast(e.message, true); }
+        };
+        rec.start(1000); t0 = Date.now(); audioAsk = showAsk;
+        el.querySelector('#rs').innerHTML = '<span class="dot"></span>Registrazione in corso';
+        go.innerHTML = ICON.check + 'Termina e salva';
+        el.closest('.overlay').dataset.locked = '1';
+        timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); el.querySelector('#rt').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 1800) { keep = true; explicit = true; rec.stop(); } }, 500);
+      } catch (_) { toast('Microfono non disponibile: consenti l’accesso al microfono nelle impostazioni del browser.', true); }
+    };
+    // chiusura imprevista del pannello durante la registrazione: la registrazione si SALVA (non si scarta mai senza una scelta esplicita)
+    return () => { clearInterval(timer); audioAsk = null; if (recording()) { if (!explicit) keep = true; rec.stop(); } else stream?.getTracks().forEach(t => t.stop()); };
+  });
+}
+
+/* ---------- Nota scritta ---------- */
+function noteSheet() {
+  openSheet(`<h2>Nota scritta</h2><p class="lead">Diventa un file di testo in “${esc(S.label)}”. Le prime parole entrano nel nome del file.</p>
+    <div id="f"><label class="field">Testo della nota<textarea name="t" rows="7" maxlength="20000" required autofocus></textarea></label>
+    <div class="actions two"><button type="button" class="btn" data-close>Annulla</button><button type="button" class="btn primary" data-submit>Salva nota</button></div></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    onSubmit(el, async () => {
+      const e = { target: el.querySelector('#f') };
+      const t = String(formData(e.target).get('t')).trim(); if (!t) return;
+      closeSheet();
+      try { const f = await storeNew(new Blob([t], { type: 'text/plain' }), 'note', summarize(t), '', 'note'); await renderAsset(); fileSheet(f.id, true); }
+      catch (err) { toast(err.message, true); }
+    });
+  });
+}
+
+/* ---------- Salvataggio in Download ---------- */
+// Scrive il file nella memoria del telefono (Download), senza menu di condivisione. Restituisce false se non riesce ad avviare il salvataggio.
+async function directSave(file) {
+  try {
+    const url = URL.createObjectURL(file), link = document.createElement('a');
+    link.href = url; link.download = file.name; link.rel = 'noopener'; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    return true;
+  } catch (_) { toast('Copia in Download non riuscita: il file resta nell’app', true); return false; }
+}
+
+/* ---------- ZIP (senza compressione: foto e video sono già compressi) ---------- */
+const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function dosTime(d = new Date()) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+async function buildZip(entries, onStep) { // entries: {name, data: Uint8Array} oppure {name, get: async () => Uint8Array}
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0, cSize = 0; const { time, date } = dosTime();
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i], name = enc.encode(e.name), data = e.data || await e.get(), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+    h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Blob([h.buffer, name, data])); // il file passa subito al browser: in memoria JavaScript resta un file alla volta
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 0x0314, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(38, 2175008768, true); ch.setUint32(42, offset, true); // -rw-r--r--
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + data.length; cSize += 46 + name.length;
+    if (offset > 0xfffffff0) throw new Error('Lo ZIP supererebbe il limite di 4 GB: elimina dall’app i file non necessari prima di salvare.');
+    if (onStep) await onStep(i + 1, entries.length);
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+// Legge la directory centrale. Accetta ZIP non compressi (creati dall'app) e compressi
+// (ricreati sul PC o con “Comprimi” in File), anche ZIP64.
+async function readZip(file) {
+  const buffer = await file.arrayBuffer();
+  const v = new DataView(buffer), u8 = new Uint8Array(buffer), dec = new TextDecoder();
+  let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Il file scelto non è uno ZIP valido.');
+  let count = v.getUint16(eocd + 10, true), p = v.getUint32(eocd + 16, true);
+  if ((count === 0xffff || p === 0xffffffff) && eocd >= 20 && v.getUint32(eocd - 20, true) === 0x07064b50) {
+    const z = Number(v.getBigUint64(eocd - 12, true)); count = Number(v.getBigUint64(z + 32, true)); p = Number(v.getBigUint64(z + 48, true));
+  }
+  const out = new Map();
+  for (let n = 0; n < count; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('Lo ZIP è danneggiato.');
+    const method = v.getUint16(p + 10, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true);
+    let csize = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    if (size === 0xffffffff || csize === 0xffffffff || lo === 0xffffffff) { // campo extra ZIP64
+      let q = p + 46 + nl; const qe = q + xl;
+      while (q + 4 <= qe) { const id = v.getUint16(q, true), len = v.getUint16(q + 2, true); if (id === 1) { let r = q + 4;
+        if (size === 0xffffffff) { size = Number(v.getBigUint64(r, true)); r += 8; } if (csize === 0xffffffff) { csize = Number(v.getBigUint64(r, true)); r += 8; } if (lo === 0xffffffff) { lo = Number(v.getBigUint64(r, true)); } break; } q += 4 + len; }
+    }
+    p += 46 + nl + xl + cl;
+    if (name.endsWith('/')) continue;
+    if (method !== 0 && method !== 8) throw new Error('Lo ZIP usa una compressione non supportata.');
+    const start = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+    const raw = u8.subarray(start, start + csize);
+    out.set(name, { size, get: async () => method === 0 ? raw.slice() : inflate(raw) });
+  }
+  return out;
+}
+async function inflate(raw) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('Questo browser non apre ZIP compressi: aggiorna il sistema oppure usa lo ZIP originale creato dall’app.');
+  const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/* ---------- ZIP completo del cliente ---------- */
+function csvCell(v) { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+// Prepara tutti i file della copia: CLIENTE/BENE/ETICHETTA/DATA/file + indice, schede, backup
+async function buildEntries(c) {
+  const assets = await all('assets', 'clientId', c.id);
+  const files = await all('files', 'clientId', c.id);
+  files.sort((x, y) => x.seq - y.seq);
+  const enc = new TextEncoder(), root = folder(c.name), entries = [], aMap = new Map(assets.map(a => [a.id, a]));
+  const used = new Set(), manifestFiles = [];
+  const rowsCsv = [['N', 'Cliente', 'Linea', 'Bene', 'Etichetta', 'Data visita', 'Tipo', 'Nome file', 'Percorso', 'Nota', 'Creato il', 'Dimensione MB'].join(';')];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], a = aMap.get(f.assetId); if (!a) continue;
+    const line = lineOf(a, assets);
+    let path = filePath(c, { name: fsName(a, assets) }, f, line ? { name: fsName(line, assets) } : null);
+    if (used.has(path.toLowerCase())) path = path.replace(/(\.[^.]+)$/, `_${f.id.slice(0, 4)}$1`);
+    used.add(path.toLowerCase());
+    if (!(await hasKey('blobs', f.id))) continue;
+    entries.push({ name: path, get: async () => { const rec = await one('blobs', f.id); if (!rec) throw new Error('File mancante nell’archivio: ' + path); return new Uint8Array(rec.data); } });
+    manifestFiles.push({ ...f, path });
+    rowsCsv.push([pad(f.seq), c.name, line ? line.name : '', a.name, f.label, dateDisp(f.date), { photo: 'Foto', video: 'Video', audio: 'Audio', note: 'Nota' }[f.kind], fileName(f), path, f.note, new Date(f.createdAt).toLocaleString('it-IT'), (f.size / 1048576).toFixed(2)].map(csvCell).join(';'));
+  }
+  const usedAssets = assets;
+  for (const a of usedAssets) {
+    const af = files.filter(f => f.assetId === a.id);
+    const line = lineOf(a, assets), kids = a.isLine ? orderAssets(assets).filter(o => o.line && o.line.id === a.id).map(o => o.a.name) : [];
+    const role = a.isLine ? `Ruolo: LINEA\r\nBeni raggruppati: ${kids.join(', ') || '-'}\r\n` : line ? `Linea: ${line.name}\r\n` : '';
+    const txt = `SCHEDA BENE\r\n\r\nCliente: ${c.name}\r\nBene: ${a.name}\r\n${role}Costruttore: ${a.maker || '-'}\r\nModello: ${a.model || '-'}\r\nMatricola: ${a.serial || '-'}\r\n\r\nNote:\r\n${a.notes || '-'}\r\n\r\nVisite: ${[...new Set(af.map(f => f.date))].sort().map(dateDisp).join(', ') || '-'}\r\nFile: ${af.length}\r\n`;
+    entries.push({ name: `${root}/${line ? folder(fsName(line, assets)) + '/' : ''}${folder(fsName(a, assets))}/_SCHEDA BENE.txt`, data: enc.encode(txt) });
+  }
+  entries.push({ name: `${root}/_INDICE FILE.csv`, data: enc.encode('\ufeff' + rowsCsv.join('\r\n')) });
+  const { archived, folderHandle, lastCopy, ...cleanClient } = c;
+  const manifest = { format: 'sopralluoghi-iper-v2', app: APP_VERSION, exportedAt: new Date().toISOString(), scope: 'all', client: cleanClient, assets: usedAssets, files: manifestFiles.map(({ thumb, ...rest }) => rest) };
+  entries.push({ name: `${root}/${BACKUP_NAME}`, data: enc.encode(JSON.stringify(manifest, null, 1)) });
+  return { entries, root, count: manifestFiles.length };
+}
+async function makeZip(c) {
+  const { entries, root, count } = await buildEntries(c);
+  const zip = await buildZip(entries, async (n, t) => { busyProgress(`Creazione ZIP: file ${n} di ${t}…`, n / t); if (n % 5 === 0) await new Promise(r => setTimeout(r)); });
+  const name = `${root}_tutte le visite al ${dateUnd(todayISO())}.zip`;
+  return { zip, name, count };
+}
+
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/* ---------- Modello delle visite ---------- */
+// Una visita è aperta (si possono aggiungere file) oppure chiusa dall’utente. Lo storico è l’insieme delle date dei file nell’app
+// più le visite tolte dall’app alla chiusura (c.history: {date, files, closedAt}), che restano negli ZIP salvati.
+const isOpen = (c) => c.visitOpen === undefined ? !c.archived : !!c.visitOpen;
+const visitDates = (c, files) => [...new Set([...files.map(f => f.date), ...(c.history || []).map(h => h.date)])].sort();
+// Dalla 2.8 ogni visita tolta ricorda i numeri dei file tolti (seqs): la visita resta “fuori dall’app” finché quei file
+// non tornano (ricarica dello ZIP), anche se nel frattempo si aggiungono file con la stessa data. Le voci senza seqs (versioni precedenti) usano la data.
+const removedVisits = (c, files) => {
+  const seqs = new Set(files.map(f => f.seq)), have = new Set(files.map(f => f.date));
+  return (c.history || []).map(h => {
+    if (Array.isArray(h.seqs)) { const missing = h.seqs.filter(s => !seqs.has(s)).length; return missing ? { ...h, missing, partial: have.has(h.date) } : null; }
+    return have.has(h.date) ? null : { ...h, missing: h.files || 0, partial: false };
+  }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+};
+const goneText = (gone) => gone.map(h => dateDisp(h.date) + (h.partial ? ` (${h.missing} file)` : '')).join(', ');
+const partialNotice = (gone) => gone.length ? `<div class="notice"><b>Attenzione: lo ZIP sarà parziale.</b> I file delle visite del ${esc(goneText(gone))} sono stati tolti dall’app (restano negli ZIP salvati alla chiusura). Lo ZIP conterrà solo i file presenti nell’app. Per averle tutte, ricarica prima lo ZIP del cliente.</div>` : '';
+// Porta i clienti salvati con le versioni precedenti al modello attuale e toglie dallo storico le visite tornate nell’app
+async function normClient(c, files) {
+  let ch = false;
+  if (c.archived) { c.history = [...(c.history || []), { date: c.archived.visitDate, files: c.archived.files, closedAt: c.archived.closedAt }]; c.closedAt = c.archived.closedAt; c.visitOpen = false; delete c.archived; ch = true; }
+  if (c.visitOpen === undefined) { c.visitOpen = true; ch = true; }
+  if (!Array.isArray(c.history)) { c.history = []; ch = true; }
+  if ('folderHandle' in c) { delete c.folderHandle; ch = true; }
+  files = files || await all('files', 'clientId', c.id);
+  const stillOut = new Set(removedVisits(c, files).map(h => h.date)), kept = c.history.filter(h => stillOut.has(h.date));
+  if (kept.length !== c.history.length) { c.history = kept; ch = true; }
+  if (ch) await putMany([['clients', c]]);
+  return c;
+}
+
+/* ---------- ZIP di tutte le visite: una sola finestra, un solo passaggio ---------- */
+const ZIP_WARN = 1.5 * 1024 * 1024 * 1024;
+const sizeNotice = (files) => { const t = files.reduce((n, f) => n + (f.size || 0), 0); return t > ZIP_WARN ? `<div class="notice"><b>Attenzione: lo ZIP sarà molto grande (${mb(t)}).</b> Su alcuni telefoni la creazione può non riuscire: libera spazio, tieni l’app aperta e non cambiare schermata finché non compare il messaggio di fine.</div>` : ''; };
+async function recordCopy(c, where) {
+  const fresh = await one('clients', c.id);
+  await putMany([['clients', { ...fresh, lastCopy: { at: new Date().toISOString(), copy: 'ZIP', where, ok: true } }]]);
+}
+// Crea lo ZIP di tutte le visite presenti nell’app e avvia il salvataggio in Download. Restituisce { r } oppure { err }.
+async function createAndSaveZip(c) {
+  busy(true, 'Preparazione ZIP…');
+  let r;
+  try { r = await makeZip(c); } catch (e) { busy(false); return { err: 'ZIP non creato: ' + (e.message || 'errore imprevisto') }; }
+  busy(false);
+  const saved = await directSave(new File([r.zip], r.name, { type: 'application/zip' }));
+  return saved ? { r } : { err: 'ZIP non salvato: il telefono non ha avviato il salvataggio.' };
+}
+function exportSheet(c, files) {
+  const gone = removedVisits(c, files), n = new Set(files.map(f => f.date)).size;
+  openSheet(`<h2>Salva ZIP</h2>
+    <p class="lead">Lo ZIP contiene i file di “${esc(c.name)}” ordinati per Bene / Etichetta / Data, di <b>tutte le visite presenti nell’app</b> (${files.length} file, ${n} ${n === 1 ? 'visita' : 'visite'}), un indice per Excel (CSV) e una scheda per ogni bene. Va in Download. I file restano nell’app e la visita resta com’è.</p>
+    ${partialNotice(gone)}${sizeNotice(files)}
+    <div class="actions"><button class="btn primary" id="go">${ICON.download}Crea ZIP</button><button class="btn ghost" data-close>Annulla</button></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    el.querySelector('#go').onclick = async () => {
+      closeSheet();
+      const res = await createAndSaveZip(c);
+      if (res.err) { toast(res.err, true); render(); return; }
+      await recordCopy(c, res.r.name);
+      toast(`ZIP salvato in Download: ${res.r.name} (${mb(res.r.zip.size)})`); render();
+    };
+  });
+}
+
+/* ---------- Chiudi visita: una sola finestra, un solo passaggio ---------- */
+// Salva lo ZIP di tutte le visite in Download e chiude la visita, tenendo o togliendo i file dall’app.
+// Se il salvataggio dello ZIP non parte, la visita resta aperta e nessun file viene toccato.
+async function closeVisitSheet(c) {
+  const [assets, files] = await Promise.all([all('assets', 'clientId', c.id), all('files', 'clientId', c.id)]);
+  if (!files.length) { toast('Non ci sono file da salvare', true); return; }
+  const now = files.filter(f => f.date === c.activeDate), gone = removedVisits(c, files);
+  const rows = orderAssets(assets).map(({ a, line }) => {
+    const af = files.filter(f => f.assetId === a.id), an = af.filter(f => f.date === c.activeDate);
+    const empty = a.labels.filter(l => !af.some(f => f.label === l));
+    return `<div class="card" style="padding:10px 12px${line ? ';margin-left:16px;border-left:3px solid var(--accent)' : ''}"><h3 style="font-size:1rem">${line ? `<span class="meta">${esc(line.name)} / </span>` : ''}${esc(dispName(a, assets))}${a.isLine ? ' <span class="chip line">LINEA</span>' : ''}</h3><div class="meta">${an.length} file in questa visita · ${af.length} in totale</div>
+      ${empty.length ? `<div class="chips">${empty.map(l => `<span class="chip warn">${esc(l)}: nessun file</span>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  openSheet(`<h2>Chiudi la visita del ${dateDisp(c.activeDate)}</h2>
+    <p class="lead">${now.length} file in questa visita, ${files.length} in totale per ${esc(c.name)}. Lo ZIP conterrà <b>tutti i ${files.length} file</b> presenti nell’app e verrà salvato in Download.</p>
+    ${partialNotice(gone)}${sizeNotice(files)}
+    <div class="list" style="margin-bottom:14px">${rows}</div>
+    <div class="actions">
+      <button class="btn primary" id="keep">${ICON.download}Salva ZIP e tieni i file nell’app</button>
+      <button class="btn danger" id="drop">${ICON.trash}Salva ZIP e togli i file dall’app</button>
+      <button class="btn ghost" data-close>Annulla: la visita resta aperta</button></div>
+    <p class="meta" style="margin:10px 2px 0">Se togli i file, restano nello ZIP: per riprenderli usa “Ricarica lo ZIP”.</p>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    const go = async (remove) => {
+      closeSheet();
+      const res = await createAndSaveZip(c);
+      if (res.err) { toast(res.err + ' La visita resta aperta e i file non sono stati toccati.', true); render(); return; }
+      await finishVisit(c, res.r, remove);
+    };
+    el.querySelector('#keep').onclick = () => go(false);
+    el.querySelector('#drop').onclick = () => go(true);
+  });
+}
+async function finishVisit(c, r, remove) {
+  const files = await all('files', 'clientId', c.id), fresh = await one('clients', c.id), history = [...(fresh.history || [])];
+  if (remove) { // le visite tolte dall’app restano nello storico, con il numero di file salvati nello ZIP
+    const per = new Map(); files.forEach(f => { if (!per.has(f.date)) per.set(f.date, []); per.get(f.date).push(f.seq); });
+    for (const [date, list] of per) {
+      const i = history.findIndex(h => h.date === date), prev = i >= 0 && Array.isArray(history[i].seqs) ? history[i].seqs : [];
+      const seqs = [...new Set([...prev, ...list])].sort((a, b) => a - b), rec = { date, files: seqs.length, seqs, closedAt: todayISO() };
+      if (i >= 0) history[i] = rec; else history.push(rec);
+    }
+  }
+  // prima registro la chiusura, poi tolgo i file: se l’app si ferma nel mezzo, i file restano nell’app
+  await putMany([['clients', { ...fresh, visitOpen: false, closedAt: todayISO(), history, lastCopy: { at: new Date().toISOString(), copy: 'ZIP', where: r.name, ok: true }, updatedAt: new Date().toISOString() }]]);
+  if (remove) await delMany([...files.map(f => ['files', f.id]), ...files.map(f => ['blobs', f.id])]);
+  closeSheet(); toast(`Visita chiusa. ZIP salvato in Download${remove ? ': file tolti dall’app' : ': file ancora nell’app'}`); render();
+}
+
+/* ---------- Nuova visita ---------- */
+async function newVisitSheet(c) {
+  const files = await all('files', 'clientId', c.id), gone = removedVisits(c, files), today = todayISO();
+  openSheet(`<h2>Nuova visita</h2>
+    <p class="lead">I nuovi file di ${esc(c.name)} saranno archiviati con la data scelta. La numerazione continua da ${pad((c.seq || 0) + 1)}.</p>
+    <label class="field">Data della visita<input type="date" id="nvDate" value="${today}" max="${today}"></label>
+    ${gone.length ? `<div class="notice"><b>Attenzione: lo ZIP sarà parziale.</b> I file delle visite del ${esc(goneText(gone))} sono stati tolti dall’app. Lo ZIP conterrà solo i file presenti nell’app. Per averle tutte, ricarica prima lo ZIP del cliente.
+      <div class="row"><button class="btn small" id="nvReload">${ICON.upload}Ricarica lo ZIP</button></div></div>` : ''}
+    <div class="actions two"><button class="btn" data-close>Annulla</button><button class="btn primary" id="nvGo">Apri la visita</button></div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    if (el.querySelector('#nvReload')) el.querySelector('#nvReload').onclick = () => { closeSheet(); reloadZip(); };
+    el.querySelector('#nvGo').onclick = async () => {
+      const d = el.querySelector('#nvDate').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > todayISO()) { toast('Scegli una data valida, non successiva a oggi', true); return; }
+      const fresh = await one('clients', c.id);
+      await putMany([['clients', { ...fresh, visitOpen: true, activeDate: d, closedAt: null, updatedAt: new Date().toISOString() }]]);
+      setAck(c.id); closeSheet(); toast('Visita aperta: ' + dateDisp(d)); render();
+    };
+  });
+}
+
+/* ---------- Recupero delle copie singole salvate in Download ---------- */
+let looseTarget = null;
+// Interpreta un nome standard: NNN_ETICHETTA_BENE[_nota]_GG_MM_AAAA.ext (anche con “ (1)” aggiunto da Android)
+function parseStdName(name) {
+  const m = String(name).match(/^(.*)\.([a-z0-9]{1,5})$/i); if (!m) return null;
+  const sm = m[1].match(/\s\((\d+)\)$/), dup = sm ? parseInt(sm[1], 10) : 0; // “ (1)”, “ (2)”: copie con lo stesso nome, in ordine di arrivo
+  const base = m[1].replace(/\s\(\d+\)$/, ''), ext = m[2].toLowerCase(), p = base.split('_');
+  if (p.length < 6 || !/^\d+$/.test(p[0])) return null;
+  const [dd, mm, yy] = p.slice(-3);
+  if (!/^\d{2}$/.test(dd) || !/^\d{2}$/.test(mm) || !/^\d{4}$/.test(yy)) return null;
+  return { seq: parseInt(p[0], 10), label: p[1], asset: p[2], note: p.slice(3, -3).join(' '), mid: p.slice(2, -3), date: `${yy}-${mm}-${dd}`, base, ext, dup };
+}
+async function importLooseFiles(list) {
+  const target = looseTarget; looseTarget = null;
+  let c = typeof target === 'string' ? await one('clients', target) : null;
+  if (target && typeof target === 'object') { // cliente indicato dalla schermata iniziale: lo ritrovo o lo creo
+    c = (await all('clients')).find(x => folder(x.name) === folder(target.name));
+    if (!c) { c = { id: uid(), name: target.name, site: '', technician: localStorageGet('tech') || '', seq: 0, createdAt: new Date().toISOString(), activeDate: todayISO(), visitOpen: true, history: [], updatedAt: new Date().toISOString() }; await putMany([['clients', c]]); }
+  }
+  if (!c) return;
+  const assets = await all('assets', 'clientId', c.id), have = await all('files', 'clientId', c.id);
+  const plan = [], skipped = [];
+  // Stesso nome in Download = numero riusato dopo “Scarta” (Android aggiunge “ (1)”): si importa solo l’ultima copia, le precedenti sono foto scartate
+  const parsed = list.map(file => ({ file, p: parseStdName(file.name) })), best = new Map(), keyOf = (x) => (x.p.base + '.' + x.p.ext).toLowerCase();
+  for (const x of parsed) {
+    if (!x.p) continue;
+    const cur = best.get(keyOf(x));
+    if (!cur || x.p.dup > cur.p.dup || (x.p.dup === cur.p.dup && (x.file.lastModified || 0) > (cur.file.lastModified || 0))) best.set(keyOf(x), x);
+  }
+  const older = parsed.filter(x => x.p && best.get(keyOf(x)) !== x), olderSet = new Set(older);
+  for (const x of parsed) {
+    const { file, p } = x;
+    if (olderSet.has(x)) continue;
+    if (!p) { skipped.push(file.name); continue; }
+    // Linea: NNN_ETICHETTA_LINEA_BENE_… Si riconosce dai beni già nell’app; altrimenti (archivio cancellato) se il segmento dopo il primo
+    // è tutto in maiuscolo come i nomi dei beni (le note mantengono le minuscole).
+    if (p.mid.length >= 2) {
+      const A = findFs(assets, p.mid[0], 60), B = findFs(assets, p.mid[1], 60);
+      const upper = /[A-ZÀ-Þ]/.test(p.mid[1]) && p.mid[1] === p.mid[1].toUpperCase();
+      if ((A && A.isLine && (B ? !B.isLine : upper)) || (!A && upper)) { p.line = p.mid[0]; p.asset = p.mid[1]; p.note = p.mid.slice(2).join(' '); }
+    }
+    let lineA = null;
+    if (p.line) {
+      lineA = findFs(assets, p.line, 60);
+      if (!lineA) { lineA = { id: uid(), clientId: c.id, name: p.line, maker: '', model: '', serial: '', notes: '', labels: [...DEFAULT_LABELS], labelsV: 2, createdAt: new Date().toISOString(), recovered: true, isLine: true }; assets.push(lineA); }
+    }
+    let a = findFs(assets, p.asset, 60);
+    if (!a) { // bene non presente (es. archivio dell'app cancellato): lo ricreo dal nome del file
+      a = { id: uid(), clientId: c.id, name: p.asset, maker: '', model: '', serial: '', notes: '', labels: [...DEFAULT_LABELS], labelsV: 2, createdAt: new Date().toISOString(), recovered: true, ...(lineA ? { lineId: lineA.id } : {}) };
+      assets.push(a);
+    }
+    if (lineA && !plan.some(x => x.a.id === lineA.id) && !lineA._planned) { lineA._planned = true; plan.push({ lineOnly: true, a: lineA }); }
+    if (have.some(f => f.assetId === a.id && f.base === p.base && f.ext === p.ext)) continue; // già presente
+    plan.push({ file, p, a });
+  }
+  if (!plan.length) {
+    toast(skipped.length ? `Nessun file da recuperare: ${skipped.length} file con nome non riconosciuto` : 'Tutti i file scelti sono già nell’app', !!skipped.length);
+    if (target && typeof target === 'object') goClientFresh(c.id);
+    return;
+  }
+  const newAssets = [...new Set(plan.filter(x => x.a.recovered).map(x => x.a.name))], nFiles = plan.filter(x => !x.lineOnly).length;
+  busy(true, 'Recupero file…');
+  try {
+    let seqMax = c.seq || 0; const aMap = new Map(assets.map(a => [a.id, { ...a }]));
+    for (let i = 0; i < plan.length; i++) {
+      const { file, p, a } = plan[i]; if (!aMap.has(a.id)) { const { recovered, _planned, ...clean } = a; aMap.set(a.id, clean); }
+      const asset = aMap.get(a.id);
+      if (plan[i].lineOnly) { if (!asset.isLine && !asset.lineId) asset.isLine = true; await putMany([['assets', asset]]); continue; }
+      let label = asset.labels.find(l => folder(l, 30) === folder(p.label, 30));
+      if (!label) { label = folder(p.label, 30); asset.labels = [...asset.labels, label]; }
+      const type = file.type || TYPE_BY_EXT[p.ext] || 'application/octet-stream', kind = kindOf(type);
+      const data = await file.arrayBuffer();
+      const f = { id: uid(), clientId: c.id, assetId: a.id, label, date: p.date, seq: p.seq, kind, type, ext: p.ext, note: p.note, base: p.base,
+        size: file.size, createdAt: new Date().toISOString(), origName: file.name, source: 'download', copiedAs: file.name };
+      f.thumb = await makeThumb(new Blob([data], { type }), kind);
+      seqMax = Math.max(seqMax, p.seq);
+      await putMany([['blobs', { id: f.id, type, data }], ['files', f], ['assets', asset]]);
+      busyProgress(`Recupero ${i + 1} di ${plan.length}…`, (i + 1) / plan.length);
+    }
+    const fresh = await one('clients', c.id);
+    await putMany([['clients', { ...fresh, seq: Math.max(fresh.seq || 0, seqMax), updatedAt: new Date().toISOString() }]]);
+    await normClient(await one('clients', c.id)); await normLines(c.id);
+    busy(false); toast(`${nFiles} file recuperati${newAssets.length ? ' · beni ricreati: ' + newAssets.join(', ') : ''}${skipped.length ? ' · ' + skipped.length + ' file ignorati (nome non riconosciuto)' : ''}${older.length ? ' · ' + older.length + (older.length === 1 ? ' copia precedente ignorata' : ' copie precedenti ignorate') + ' (stesso nome: tengo l’ultima)' : ''}`);
+    if (target && typeof target === 'object') goClientFresh(c.id); else render();
+  } catch (e) { busy(false); toast(e.message || 'Recupero non riuscito', true); }
+}
+
+/* ---------- Importa beni da Excel (foglio “Beni”: nome in colonna B, matricola in colonna E, dalla riga 3) ---------- */
+let xlsxTarget = null;
+function pickXlsx(c) { xlsxTarget = c.id; $('#inXlsx').click(); }
+const XLSX_FIRST_ROW = 3, XLSX_COL_NAME = 'B', XLSX_COL_SERIAL = 'E';
+async function readXlsxBeni(file) {
+  let map;
+  try { map = await readZip(file); } catch (e) {
+    throw new Error(/compress/i.test(e.message) ? 'Questo browser non sa aprire i file Excel: aggiorna il sistema o il browser.' : 'Il file scelto non è un file Excel .xlsx (il vecchio formato .xls non è supportato: salvalo come .xlsx).');
+  }
+  const xml = async (path) => { const e = map.get(path); if (!e) return null; const d = new DOMParser().parseFromString(new TextDecoder().decode(await e.get()), 'application/xml'); return d.getElementsByTagName('parsererror').length ? null : d; };
+  const els = (node, tag) => [...node.getElementsByTagNameNS('*', tag)];
+  const wb = await xml('xl/workbook.xml'); if (!wb) throw new Error('Il file scelto non è un file Excel .xlsx.');
+  const sheet = els(wb, 'sheet').find(x => String(x.getAttribute('name') || '').trim().toLowerCase() === 'beni');
+  if (!sheet) throw new Error('Nel file Excel non c’è il foglio “Beni”.');
+  const rid = sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sheet.getAttribute('r:id');
+  const rels = await xml('xl/_rels/workbook.xml.rels'), rel = rels && els(rels, 'Relationship').find(x => x.getAttribute('Id') === rid);
+  if (!rel) throw new Error('Il foglio “Beni” non si riesce a leggere: il file Excel sembra danneggiato.');
+  const tgt = rel.getAttribute('Target'), sheetPath = tgt.startsWith('/') ? tgt.slice(1) : 'xl/' + tgt.replace(/^\.\//, '');
+  const sst = [], ss = await xml('xl/sharedStrings.xml'); // testi condivisi: concateno le parti (testo formattato), esclusa la pronuncia (rPh)
+  if (ss) for (const si of els(ss, 'si')) sst.push(els(si, 't').filter(t => !t.parentNode || t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''));
+  const sh = await xml(sheetPath); if (!sh) throw new Error('Il foglio “Beni” non si riesce a leggere: il file Excel sembra danneggiato.');
+  const colIdx = (ref) => { const m = String(ref || '').match(/^([A-Z]+)/i); if (!m) return 0; let n = 0; for (const ch of m[1].toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const num = (v) => { const n = Number(v); if (!isFinite(n)) return v; const r = Math.round(n); return Math.abs(n - r) < 1e-9 ? String(r) : String(n); };
+  const val = (cEl) => {
+    const t = cEl.getAttribute('t') || 'n', v = els(cEl, 'v')[0]?.textContent ?? '';
+    if (t === 's') return sst[parseInt(v, 10)] ?? '';
+    if (t === 'inlineStr') { const is = els(cEl, 'is')[0]; return is ? els(is, 't').filter(x => x.parentNode.localName !== 'rPh').map(x => x.textContent).join('') : ''; }
+    if (t === 'n' && v !== '') return num(v);
+    if (t === 'b') return v === '1' ? 'VERO' : 'FALSO';
+    if (t === 'e') return '';
+    return v;
+  };
+  const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+  const rows = []; let rowNo = 0;
+  const wantN = colIdx(XLSX_COL_NAME), wantS = colIdx(XLSX_COL_SERIAL);
+  for (const r of els(sh, 'row')) {
+    rowNo = parseInt(r.getAttribute('r'), 10) || rowNo + 1;
+    if (rowNo < XLSX_FIRST_ROW) continue;
+    let col = 0, name = '', serial = '';
+    for (const cEl of els(r, 'c')) {
+      col = colIdx(cEl.getAttribute('r')) || col + 1;
+      if (col === wantN) name = clean(val(cEl)); else if (col === wantS) serial = clean(val(cEl));
+    }
+    if (name || serial) rows.push({ row: rowNo, name, serial });
+  }
+  return rows;
+}
+async function xlsxImportSheet(clientId, file) {
+  let rows;
+  busy(true, 'Lettura del file Excel…');
+  try { rows = await readXlsxBeni(file); } catch (e) { busy(false); toast(e.message || 'File Excel non leggibile', true); return; }
+  busy(false);
+  const c = await one('clients', clientId); if (!c) return;
+  const assets = await all('assets', 'clientId', c.id);
+  // già presenti = stesso nome e stessa matricola, contati uno per uno: reimportare lo stesso file non crea doppioni
+  const key = (n, s) => folder(n) + '\u0000' + String(s || '').trim().toUpperCase(), have = new Map();
+  for (const a of assets) have.set(key(a.name, a.serial), (have.get(key(a.name, a.serial)) || 0) + 1);
+  const toCreate = [], present = [], noName = rows.filter(r => !r.name && r.serial);
+  for (const r of rows.filter(r => r.name && seg(r.name))) { const k = key(r.name, r.serial), n = have.get(k) || 0; if (n > 0) { have.set(k, n - 1); present.push(r); } else toCreate.push(r); }
+  const tEl = $('.toast'); if (tEl) tEl.hidden = true; // un messaggio rimasto coprirebbe la finestra
+  const list = (arr) => `<div class="xlist">${arr.map(r => `<div><span class="meta num">riga ${r.row}</span> <b>${esc(r.name)}</b>${r.serial ? ` <span class="meta" style="white-space:nowrap">· matr. ${esc(r.serial)}</span>` : ''}</div>`).join('')}</div>`;
+  openSheet(`<h2>Importa beni da Excel</h2>
+    <p class="lead">${esc(file.name)} · foglio “Beni”, dalla riga ${XLSX_FIRST_ROW}: nome dalla colonna ${XLSX_COL_NAME}, matricola dalla colonna ${XLSX_COL_SERIAL}.</p>
+    ${toCreate.length ? `<div class="field">${toCreate.length} ${toCreate.length === 1 ? 'bene da creare' : 'beni da creare'} in ${esc(c.name)}${list(toCreate)}</div>` : `<div class="info">Nessun bene nuovo da creare.</div>`}
+    ${present.length ? `<p class="meta">${present.length} ${present.length === 1 ? 'bene già presente' : 'beni già presenti'} nel cliente (stesso nome e matricola): non vengono toccati.</p>` : ''}
+    ${noName.length ? `<p class="meta">${noName.length} ${noName.length === 1 ? 'riga ha' : 'righe hanno'} la matricola ma non il nome (righe ${noName.map(r => r.row).join(', ')}): ignorate.</p>` : ''}
+    ${!rows.length ? `<div class="notice">Il foglio “Beni” non contiene beni dalla riga ${XLSX_FIRST_ROW} in poi.</div>` : ''}
+    <div class="actions${toCreate.length ? ' two' : ''}">${toCreate.length ? `<button class="btn" data-close>Annulla</button><button class="btn primary" id="xlsxGo">${ICON.plus}Crea ${toCreate.length} ${toCreate.length === 1 ? 'bene' : 'beni'}</button>` : `<button class="btn" data-close>Chiudi</button>`}</div>`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    const go = el.querySelector('#xlsxGo'); if (!go) return;
+    go.onclick = async () => {
+      go.disabled = true;
+      const t0 = Date.now(), before = await fsSnapshot(c.id);
+      const ent = toCreate.map((r, i) => ['assets', { id: uid(), clientId: c.id, name: r.name, maker: '', model: '', serial: r.serial, notes: '', labels: [...DEFAULT_LABELS], labelsV: 2,
+        createdAt: new Date(t0 + i).toISOString(), source: 'excel' }]); // createdAt crescente: stesso ordine del foglio
+      await putMany([...ent, ['clients', { ...(await one('clients', c.id)), updatedAt: new Date().toISOString() }]]);
+      await renameAuto(c.id, before); // un bene già presente con lo stesso nome prende la matricola nei percorsi
+      closeSheet(); toast(`${ent.length} ${ent.length === 1 ? 'bene creato' : 'beni creati'} da Excel in ${c.name}`); render();
+    };
+  });
+}
+
+/* ---------- Riprendi da ZIP ---------- */
+function resumeSheet() {
+  openSheet(`<h2>Riprendi un cliente</h2>
+    <p class="lead">Scegli lo ZIP salvato con “Chiudi visita” o “Salva ZIP”. I file vengono aggiunti all’app; non viene cancellato nulla.</p>
+    <div class="actions">
+      <button class="btn primary" id="rz">${ICON.upload}Scegli lo ZIP</button>
+      <button class="btn" id="rl">${ICON.camera}Dalle copie di sicurezza in Download</button>
+      <button class="btn ghost" data-close>Annulla</button></div>
+`, (el) => {
+    el.querySelector('[data-close]').onclick = closeSheet;
+    el.querySelector('#rz').onclick = () => { closeSheet(); reloadZip(); };
+    el.querySelector('#rl').onclick = () => {
+      openSheet(`<h2>Recupero dalle copie di sicurezza</h2><p class="lead">Indica il cliente, poi seleziona in Download le foto, i video e le note di quel cliente. Beni, etichette, date e numeri vengono ricostruiti dai nomi dei file.</p>
+        <div id="f"><label class="field">Nome cliente<input name="name" required maxlength="80" autocomplete="off" autofocus></label>
+        <div class="actions two"><button type="button" class="btn" data-close>Annulla</button><button type="button" class="btn primary" data-submit>Seleziona i file</button></div></div>`, (el2) => {
+        el2.querySelector('[data-close]').onclick = closeSheet;
+        onSubmit(el2, async () => { const name = el2.querySelector('[name=name]').value.trim(); looseTarget = { name }; $('#inLoose').click(); closeSheet(); });
+      });
+    };
+  });
+}
+const TYPE_BY_EXT = Object.fromEntries(Object.entries(EXT).reverse().map(([t, e]) => [e, t]));
+const isDateFolder = (s) => /^\d{2}_\d{2}_\d{4}$/.test(s);
+const isoFromFolder = (s) => { const [d, m, y] = s.split('_'); return `${y}-${m}-${d}`; };
+const SPECIAL = new Set(['_SCHEDA BENE.txt', '_INDICE FILE.csv', BACKUP_NAME]);
+
+async function importZipFile(file) {
+  busy(true, 'Lettura dello ZIP…');
+  try { const map = await readZip(file); busy(false); await importEntries(map); }
+  catch (e) { busy(false); console.error(e); toast(e.message || 'Importazione non riuscita', true); }
+}
+// Ricostruisce clienti, beni e file: dal backup se presente, altrimenti dai percorsi dei file
+// Lo ZIP arriva da un’origine diversa (altro telefono, cliente ricreato a mano) ma il nome del cliente c’è già: lo decide l’utente
+function askMergeClient(local, m, newName) {
+  return new Promise((resolve) => {
+    openSheet(`<h2>Esiste già un cliente con questo nome</h2>
+      <p class="lead">Nell’app c’è già “${esc(local.name)}”, ma questo ZIP arriva da un’altra origine (un altro telefono, oppure un cliente ricreato a mano). Come procedo?</p>
+      <div class="info"><b>Unisci</b>: i ${(m.files || []).length} file dello ZIP vengono aggiunti a “${esc(local.name)}”. I numeri già presenti non cambiano: rinumero solo i file dello ZIP che avrebbero lo stesso numero di un file già nell’app.<br><br><b>Tieni separato</b>: creo un cliente nuovo, “${esc(newName)}”, con i file dello ZIP.</div>
+      <div class="actions"><button class="btn primary" data-x="merge">Unisci a “${esc(local.name)}”</button><button class="btn" data-x="separate">Tieni separato</button><button class="btn ghost" data-x="cancel">Annulla: non cambio nulla</button></div>`, (el) => {
+      el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { resolve(b.dataset.x); closeSheet(); });
+      return () => resolve('cancel');
+    });
+  });
+}
+async function importEntries(map) {
+  try {
+    const paths = [...map.keys()].filter(p => !p.split('/').some(s => s === '__MACOSX' || s.startsWith('._') || s === '.DS_Store'));
+    const usedPaths = new Set(), plans = [];
+    for (const mp of paths.filter(p => p.split('/').pop() === BACKUP_NAME)) {
+      let m; try { m = JSON.parse(new TextDecoder().decode(await map.get(mp).get())); } catch (_) { continue; }
+      if (m.format !== 'sopralluoghi-iper-v2' || !m.client?.id || !Array.isArray(m.files)) continue;
+      const rootDir = mp.slice(0, mp.length - BACKUP_NAME.length); // ".../CLIENTE/"
+      const pre = rootDir.slice(0, rootDir.length - folder(m.client.name).length - 1);
+      const files = [];
+      for (const f of m.files) { const key = pre + f.path; if (map.has(key)) { files.push({ meta: f, key }); usedPaths.add(key); } }
+      plans.push({ m, files, rootDir });
+    }
+    // file con struttura riconoscibile non coperti dal backup (es. aggiunti a mano a uno ZIP ricomposto)
+    const orphans = [];
+    for (const p of paths) {
+      if (usedPaths.has(p)) continue;
+      const s = p.split('/'); if (s.length < 5 || SPECIAL.has(s[s.length - 1]) || !isDateFolder(s[s.length - 2])) continue;
+      const [cl, be, la, da, nm] = s.slice(-5);
+      if (!/\.[a-z0-9]{1,5}$/i.test(nm)) continue;
+      // bene raggruppato: CLIENTE/LINEA/BENE/ETICHETTA/DATA/NNN_ETICHETTA_LINEA_BENE_…  (la linea è nel nome del file)
+      const np = nm.split('_');
+      if (s.length >= 6 && np.length >= 7 && folder(np[2], 60) === folder(cl, 60) && folder(np[3], 60) === folder(be, 60)) { orphans.push({ key: p, client: s[s.length - 6], line: cl, asset: be, label: la, date: isoFromFolder(da), name: nm }); continue; }
+      orphans.push({ key: p, client: cl, asset: be, label: la, date: isoFromFolder(da), name: nm });
+    }
+    if (!plans.length && !orphans.length) throw new Error('Non ho trovato file organizzati come Cliente / Bene / Etichetta / Data. Scegli uno ZIP creato dall’app.');
+    // Chi è il cliente nell’app? Stesso id (o origine già unita) = lo stesso cliente; solo il nome uguale = si chiede all’utente, prima di toccare qualunque dato.
+    const localClients = await all('clients'), usedNames = new Set(localClients.map(x => folder(x.name)));
+    for (const pl of plans) {
+      const cid = pl.m.client.id, byId = localClients.find(x => x.id === cid), byName = localClients.find(x => folder(x.name) === folder(pl.m.client.name));
+      if (byId) { pl.target = byId; pl.mode = 'same'; }
+      else if (byName && (byName.origins || []).includes(cid)) { pl.target = byName; pl.mode = 'same'; }
+      else if (byName) {
+        let n = 2, nn; do { nn = `${pl.m.client.name} (${n++})`; } while (usedNames.has(folder(nn)));
+        const ch = await askMergeClient(byName, pl.m, nn);
+        if (ch === 'cancel') { toast('Ricarica annullata: non è stato cambiato nulla'); return; }
+        if (ch === 'merge') { pl.target = byName; pl.mode = 'merge'; } else { usedNames.add(folder(nn)); pl.target = null; pl.mode = 'separate'; pl.newName = nn; }
+      } else { pl.target = null; pl.mode = 'new'; }
+    }
+    const names = [...new Map([...plans.map(p => p.mode === 'separate' ? p.newName : p.m.client.name), ...orphans.map(o => o.client)].map(n => [folder(n), n])).values()];
+    const total = plans.reduce((n, p) => n + p.files.length, 0) + orphans.length;
+    busy(true, 'Ricarico i file…');
+    let done = 0; const touched = new Set();
+    const step = () => { done++; busyProgress(`File ${done} di ${total}…`, done / total); };
+    // 1) dal backup
+    const stats = { kept: 0, renum: 0, distinct: 0 };
+    for (const pl of plans) {
+      const { m, files } = pl, local = pl.target, clientId = local ? local.id : m.client.id;
+      const localFiles = local ? await all('files', 'clientId', clientId) : [];
+      // file già nell’app (stesso id): non si sovrascrivono mai; un file dello ZIP con il numero di un altro file già presente prende il primo numero libero
+      const present = new Set(); for (const { meta } of files) if (await hasKey('files', meta.id)) present.add(meta.id);
+      const usedSeq = new Map(localFiles.map(f => [f.seq, f.id])), seqOf = new Map();
+      let nextSeq = Math.max(local?.seq || 0, m.client.seq || 0, ...m.files.map(f => f.seq || 0), ...localFiles.map(f => f.seq || 0));
+      for (const { meta } of [...files].sort((a, b) => (a.meta.seq || 0) - (b.meta.seq || 0))) {
+        if (present.has(meta.id)) continue;
+        let q = meta.seq || 0;
+        if (usedSeq.has(q) && usedSeq.get(q) !== meta.id) { q = ++nextSeq; stats.renum++; }
+        usedSeq.set(q, meta.id); seqOf.set(meta.id, q);
+      }
+      const client = { ...(local || m.client), id: clientId, seq: Math.max(local?.seq || 0, nextSeq), updatedAt: new Date().toISOString() };
+      if (pl.mode === 'separate') client.name = pl.newName;
+      if (pl.mode === 'merge') client.origins = [...new Set([...(local.origins || []), m.client.id])]; // la prossima volta lo stesso ZIP non richiede la domanda
+      if (client.archived && client.visitOpen === undefined) client.visitOpen = false; // cliente salvato con una versione precedente: la sua visita era conclusa
+      delete client.archived; delete client.folderHandle; delete client.lastCopy;
+      const hist = new Map();
+      // unendo clienti di origine diversa non si importa lo storico dello ZIP: i suoi numeri non corrispondono ai file dell’app
+      for (const h of (pl.mode === 'merge' ? (local.history || []) : [...(m.client.history || []), ...(local?.history || [])])) { // stessa data: unisco i numeri dei file tolti
+        const p = hist.get(h.date);
+        if (p && (Array.isArray(p.seqs) || Array.isArray(h.seqs))) { const seqs = [...new Set([...(p.seqs || []), ...(h.seqs || [])])].sort((a, b) => a - b); hist.set(h.date, { ...h, seqs, files: seqs.length }); }
+        else hist.set(h.date, h);
+      }
+      client.history = [...hist.values()];
+      if (!local) { // cliente recuperato: nessuna visita aperta, si riparte con “Nuova visita”
+        client.activeDate = m.client.activeDate || todayISO(); client.visitOpen = false; client.closedAt = m.client.closedAt || String(m.exportedAt || todayISO()).slice(0, 10);
+      }
+      const localAssets = local ? await all('assets', 'clientId', clientId) : [];
+      const ent = [['clients', client]], idMap = new Map(), locMap = new Map(), claimed = new Set();
+      const nm = (x) => folder(x.name), sr = (x) => String(x.serial || '').trim().toUpperCase(), zipCount = (a) => (m.assets || []).filter(y => nm(y) === nm(a)).length;
+      // abbinamento dei beni: 1) stesso id; 2) stesso nome e stessa matricola; 3) solo il nome, se è unico sia nell’app sia nello ZIP (e le matricole non sono diverse).
+      // Nel dubbio si crea un bene separato: mai fondere due beni diversi.
+      for (const a of (m.assets || [])) { const la = localAssets.find(x => x.id === a.id); if (la) { locMap.set(a.id, la); idMap.set(a.id, la.id); claimed.add(la.id); } }
+      for (const a of (m.assets || [])) {
+        if (locMap.has(a.id)) continue;
+        const sameName = localAssets.filter(x => nm(x) === nm(a));
+        let la = sr(a) ? sameName.find(x => !claimed.has(x.id) && sr(x) === sr(a)) : null;
+        if (!la && sameName.length === 1 && !claimed.has(sameName[0].id) && zipCount(a) === 1 && (!sr(a) || !sr(sameName[0]))) la = sameName[0];
+        if (la) { claimed.add(la.id); locMap.set(a.id, la); idMap.set(a.id, la.id); } else { idMap.set(a.id, a.id); if (sameName.length) stats.distinct++; }
+      }
+      for (const a of (m.assets || [])) { // linee: si adottano quelle dello ZIP dove l’app non ne ha già una
+        const la = locMap.get(a.id), lineId = a.lineId ? idMap.get(a.lineId) || null : null;
+        ent.push(['assets', la ? { ...la, labels: [...new Set([...la.labels, ...a.labels])], isLine: !!(la.isLine || (a.isLine && !la.lineId)), lineId: la.lineId || (la.isLine ? null : lineId) } : { ...a, clientId, lineId }]);
+      }
+      await putMany(ent);
+      for (const { meta, key } of files) {
+        const { path, ...f } = meta;
+        if (present.has(f.id)) { stats.kept++; step(); continue; } // già nell’app: lasciato com’è (le modifiche recenti non si perdono)
+        f.clientId = clientId; f.assetId = idMap.get(f.assetId) || f.assetId;
+        const q = seqOf.get(f.id); if (q && q !== f.seq) { f.base = String(f.base).replace(/^\d+/, pad(q)); f.seq = q; }
+        const data = await map.get(key).get();
+        f.thumb = await makeThumb(new Blob([data], { type: f.type }), f.kind);
+        await putMany([['blobs', { id: f.id, type: f.type, data: data.buffer.byteLength === data.length ? data.buffer : data.slice().buffer }], ['files', f]]);
+        step();
+      }
+      touched.add(clientId);
+    }
+    // 2) dalla struttura dei percorsi
+    for (const o of orphans) {
+      const clients = await all('clients');
+      let c = clients.find(x => folder(x.name) === folder(o.client));
+      if (!c) { c = { id: uid(), name: o.client, site: '', technician: '', seq: 0, createdAt: new Date().toISOString(), activeDate: todayISO(), visitOpen: false, closedAt: todayISO(), history: [] }; }
+      const assets = await all('assets', 'clientId', c.id);
+      let lineA = null;
+      if (o.line) { // la linea va creata o marcata come tale prima del bene
+        lineA = findFs(assets, o.line);
+        if (!lineA) lineA = { id: uid(), clientId: c.id, name: o.line, maker: '', model: '', serial: '', notes: '', labels: [...DEFAULT_LABELS], labelsV: 2, createdAt: new Date().toISOString(), isLine: true };
+        else if (!lineA.isLine && !lineA.lineId) lineA = { ...lineA, isLine: true };
+        if (!c.createdAt) c.createdAt = new Date().toISOString();
+        await putMany([['clients', { ...c }], ['assets', lineA]]);
+        if (!lineA.isLine) lineA = null;
+      }
+      let a = findFs(assets, o.asset);
+      if (!a) a = { id: uid(), clientId: c.id, name: o.asset, maker: '', model: '', serial: '', notes: '', labels: [...DEFAULT_LABELS], labelsV: 2, createdAt: new Date().toISOString() };
+      if (lineA && !a.isLine && !a.lineId) a = { ...a, lineId: lineA.id };
+      const label = folder(o.label, 30);
+      if (!a.labels.some(l => folder(l) === label)) a = { ...a, labels: [...a.labels, label] };
+      const realLabel = a.labels.find(l => folder(l) === label);
+      const ext = o.name.split('.').pop().toLowerCase(), base = o.name.slice(0, -(ext.length + 1));
+      const existing = (await all('files', 'assetId', a.id)).some(f => f.label === realLabel && f.date === o.date && f.base === base && f.ext === ext);
+      if (!existing) {
+        const m = base.match(/^(\d+)_/);
+        let seq = m ? parseInt(m[1], 10) : 0;
+        const type = TYPE_BY_EXT[ext] || 'application/octet-stream', kind = kindOf(type);
+        if (!seq) seq = (c.seq || 0) + 1;
+        const data = await map.get(o.key).get();
+        const f = { id: uid(), clientId: c.id, assetId: a.id, label: realLabel, date: o.date, seq, kind, type, ext, note: '', base, size: data.length, createdAt: new Date().toISOString(), origName: o.name };
+        f.thumb = await makeThumb(new Blob([data], { type }), kind);
+        c = { ...c, seq: Math.max(c.seq || 0, seq), updatedAt: new Date().toISOString() };
+        await putMany([['clients', c], ['assets', a], ['blobs', { id: f.id, type, data: data.slice().buffer }], ['files', f]]);
+      } else { await putMany([['clients', { ...c }], ['assets', a]]); }
+      touched.add(c.id); step();
+    }
+    for (const id of touched) { const cc = await one('clients', id); if (cc) await normClient(cc); await normLines(id); }
+    const extra = [stats.kept ? `${stats.kept} già presenti, lasciati invariati` : '', stats.renum ? `${stats.renum} rinumerati per evitare doppioni` : '', stats.distinct ? `${stats.distinct} ${stats.distinct === 1 ? 'bene' : 'beni'} con nome uguale tenuti distinti` : ''].filter(Boolean).join(' · ');
+    busy(false); toast(`${total - stats.kept} file ricaricati: ${names.join(', ')}${extra ? ' · ' + extra : ''}`);
+    if (touched.size === 1) goClientFresh([...touched][0]); else { NAV.length = 0; Object.assign(S, { view: 'home', clientId: null, assetId: null, label: null }); render(); }
+  } catch (e) { busy(false); console.error(e); toast(e.message || 'Ricaricamento non riuscito', true); }
+}
+
+/* ---------- Avvio ---------- */
+// L’archivio non viene mai abbandonato in silenzio: si aspetta; solo dopo DB_WAIT_MS l’utente sceglie se riprovare o lavorare in modalità prova.
+// Un errore vero (navigazione privata, accesso negato) porta subito alla modalità prova, come prima.
+const DB_WAIT_MS = Number(window.__DBWAIT) || 30000; // window.__DBWAIT serve solo ai test automatici
+async function openArchive() {
+  const attempt = () => openDB().then((d) => ({ d }), (e) => ({ e }));
+  let pending = attempt();
+  $('#top').innerHTML = '<div class="titles"><h1>Sopralluoghi</h1></div>'; $('#bar').innerHTML = '';
+  for (;;) {
+    $('#main').innerHTML = `<div class="empty"><strong>Apertura dell’archivio…</strong>Sul telefono può richiedere qualche secondo. I dati salvati non vengono toccati.</div>`;
+    const r = await Promise.race([pending, new Promise((ok) => setTimeout(() => ok(null), DB_WAIT_MS))]);
+    if (r) { if (r.d) db = r.d; else memInit(); return; }
+    const choice = await new Promise((ok) => {
+      $('#main').innerHTML = `<div class="empty"><strong>L’archivio impiega troppo ad aprirsi</strong>I dati salvati non sono stati cancellati. Puoi riprovare oppure lavorare in modalità prova: in quel caso i dati inseriti non vengono conservati e quelli già salvati non si vedono.
+        <div class="actions" style="margin-top:14px"><button class="btn primary" id="dbRetry">Riprova</button><button class="btn" id="dbMem">Continua in modalità prova</button></div></div>`;
+      $('#dbRetry').onclick = () => ok('retry'); $('#dbMem').onclick = () => ok('mem');
+      pending.then(() => ok('done'));
+    });
+    if (choice === 'mem') { memInit(); return; }
+    if (choice === 'retry') pending = attempt();
+  }
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (S.view === 'home') render(); });
+(async function start() {
+  try {
+    await openArchive();
+    if (!MEM && navigator.storage?.persist) { try { await navigator.storage.persist(); } catch (_) {} }
+    try { history.replaceState({ n: 0 }, ''); } catch (_) {}
+    render();
+  } catch (e) {
+    console.error(e);
+    $('#main').innerHTML = `<div class="empty"><strong>Avvio non riuscito</strong>${esc(e.message || e)}</div>`;
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
